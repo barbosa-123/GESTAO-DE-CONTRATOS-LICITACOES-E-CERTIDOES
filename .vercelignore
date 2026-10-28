@@ -1,0 +1,4 @@
+.env*
+.vercel/
+_verify.cjs
+node_modules/
