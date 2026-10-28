@@ -951,9 +951,9 @@
       </div>
       <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; align-items:flex-end;">
         <div class="form-group" style="min-width:220px;">
-          <label>Filtrar por Empresa</label>
-          <select id="filtro-ct-empresa" onchange="renderCertidoes()">
-            <option value="">Todas</option>
+          <label>Grupo de Empresas</label>
+          <select id="filtro-ct-empresa" onchange="onCertGrupoChange()">
+            <option value="">Todas as empresas</option>
           </select>
         </div>
         <div class="form-group" style="min-width:120px;">
@@ -4363,13 +4363,12 @@ function renderCertidoes(page) {
   if (page !== undefined) certCurrentPage = page;
   const tb = document.getElementById('tb-certidoes');
   if (!tb) return;
-  const empresaFilter = document.getElementById('filtro-ct-empresa')?.value || '';
   const ufFilter = document.getElementById('filtro-ct-uf')?.value || '';
   const tipoFilter = document.getElementById('filtro-ct-tipo')?.value || '';
   const statusFilter = document.getElementById('filtro-ct-status')?.value || '';
 
   let lista = getCertidoes();
-  if (empresaFilter) lista = lista.filter(c => c.empresaId === empresaFilter);
+  if (certFiltroEmpresaIds.length) lista = lista.filter(c => certFiltroEmpresaIds.includes(c.empresaId));
   if (ufFilter) lista = lista.filter(c => c.uf === ufFilter);
   if (tipoFilter) lista = lista.filter(c => c.tipo === tipoFilter);
   if (statusFilter) lista = lista.filter(c => calcStatusCertidao(c) === statusFilter);
@@ -4476,17 +4475,47 @@ window.previewCertidaoArquivo = function(id, btn) {
   }
 }
 
-function popularFiltroEmpresaCertidoes() {
+// Filtro de certidoes por GRUPO de empresas (igual ao dashboard)
+let certFiltroEmpresaIds = [];
+let certGruposEmpresas = [];
+
+async function popularFiltroEmpresaCertidoes() {
   const sel = document.getElementById('filtro-ct-empresa');
   if (!sel) return;
   const atual = sel.value;
-  sel.innerHTML = '<option value="">Todas</option>';
-  getEmpresas().filter(e => e.active !== 0).forEach(e => {
+  try {
+    const res = await fetch('/api/company-groups');
+    const grupos = await res.json();
+    certGruposEmpresas = Array.isArray(grupos) ? grupos : [];
+  } catch (e) {
+    console.error('Erro ao carregar grupos de empresas das certidoes:', e);
+    certGruposEmpresas = [];
+  }
+  sel.innerHTML = '<option value="">Todas as empresas</option>';
+  certGruposEmpresas.forEach(g => {
     const opt = document.createElement('option');
-    opt.value = e.id; opt.textContent = e.nome;
+    opt.value = g.id; opt.textContent = g.nome;
     sel.appendChild(opt);
   });
   if (atual) sel.value = atual;
+  if (sel.value) await certGrupoEmpresaIds(sel.value); else certFiltroEmpresaIds = [];
+}
+
+async function certGrupoEmpresaIds(grupoId) {
+  if (!grupoId) { certFiltroEmpresaIds = []; return; }
+  try {
+    const res = await fetch('/api/company-group-members?group_id=' + encodeURIComponent(grupoId));
+    const membros = await res.json();
+    certFiltroEmpresaIds = (Array.isArray(membros) ? membros : []).map(m => m.empresa_id);
+  } catch (e) {
+    console.error('Erro ao carregar membros do grupo de certidoes:', e);
+    certFiltroEmpresaIds = [];
+  }
+}
+
+async function onCertGrupoChange() {
+  await certGrupoEmpresaIds(document.getElementById('filtro-ct-empresa')?.value || '');
+  renderCertidoes();
 }
 
 function popularFiltroTipoCertidoes() {
@@ -6926,12 +6955,11 @@ function _exportarPdf(titulo, secoes, imagens) {
 }
 
 function exportarCertidoes(formato) {
-  const empresaFilter = document.getElementById('filtro-ct-empresa')?.value || '';
   const ufFilter = document.getElementById('filtro-ct-uf')?.value || '';
   const tipoFilter = document.getElementById('filtro-ct-tipo')?.value || '';
   const statusFilter = document.getElementById('filtro-ct-status')?.value || '';
   let lista = getCertidoes();
-  if (empresaFilter) lista = lista.filter(c => c.empresaId === empresaFilter);
+  if (certFiltroEmpresaIds.length) lista = lista.filter(c => certFiltroEmpresaIds.includes(c.empresaId));
   if (ufFilter) lista = lista.filter(c => c.uf === ufFilter);
   if (tipoFilter) lista = lista.filter(c => c.tipo === tipoFilter);
   if (statusFilter) lista = lista.filter(c => calcStatusCertidao(c) === statusFilter);
@@ -6946,7 +6974,11 @@ function exportarCertidoes(formato) {
   ]);
   const titulo = 'Relatório de Certidões';
   const filtros = [];
-  if (empresaFilter) filtros.push(['Empresa', _dashEmpresaNome(empresaFilter)]);
+  const grupoId = document.getElementById('filtro-ct-empresa')?.value || '';
+  if (grupoId) {
+    const g = certGruposEmpresas.find(x => x.id === grupoId);
+    filtros.push(['Grupo de Empresas', g ? g.nome : grupoId]);
+  }
   if (ufFilter) filtros.push(['UF', ufFilter]);
   if (tipoFilter) filtros.push(['Tipo', tipoFilter]);
   if (statusFilter) filtros.push(['Status', stLabel[statusFilter] || statusFilter]);
