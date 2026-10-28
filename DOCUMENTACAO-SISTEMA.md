@@ -189,6 +189,7 @@ Subsecoes reais (`showConfigSub`): Minha Conta, Usuarios (perfis + empresas/seto
 |------|--------|------|------|-----------|
 | `/api/certidoes` | GET/POST | Sim | POST | Lista / cria certidao |
 | `/api/certidoes/:id` | PUT/DELETE | Sim | Sim | PUT: atualiza e faz **soft delete** (envia `deleted_at`) — uso padrao da tela; DELETE: exclusao definitiva |
+| `/api/certidoes/:id/arquivo` | GET | Sim | Nao | Anexo da certidao (base64) **sob demanda** — o sync de leitura nao traz `arquivo_dados` |
 | `/api/licitacoes` | GET/POST | Sim | POST | Lista / cria licitacao |
 | `/api/licitacoes/:id` | PUT/DELETE | Sim | Sim | Atualiza (status, arquivos) / **exclusao definitiva** |
 | `/api/certificados-digitais` | GET/POST/PUT/DELETE | Sim | Sim | CRUD (DELETE = soft delete com `deleted_at`) |
@@ -272,17 +273,24 @@ Subsecoes reais (`showConfigSub`): Minha Conta, Usuarios (perfis + empresas/seto
 ## 8. FLUXO DE SINCRONIZACAO (SYNC)
 
 ### 8.0 Modo atual: MANUAL (`SYNC_ENABLED = false`)
-- **Pull:** `loadFromServer()` roda ao entrar nas abas (Certidoes, Licitacoes, Certificados Digitais) e pelo botao **Atualizar** (`atualizarComFeedback`)
+- **Pull:** `loadFromServer()` roda ao **abrir o app** (login ou restauracao de sessao), ao entrar nas abas (Certidoes, Licitacoes, Certificados Digitais) e pelo botao **Atualizar** (`atualizarComFeedback`)
 - **Gravacao:** CRUD chama `apiCall(method, path, payload)` direto na API e atualiza o cache local — nao ha push em lote
 - **Desativados:** polling de 300s, retry de 30s, Supabase Realtime e `syncToServer()` automatico
 - Para reativar: `const SYNC_ENABLED = true` (index.html, linha ~7234)
 
 ### 8.1 Pull (loadFromServer)
 ```
-GET /api/sync → tabelas do Supabase → mapping snake_case→camelCase
+GET /api/sync → queries em PARALELO (Promise.all) → mapping snake_case→camelCase
 → substitui os caches (cachedCertidoes, cachedLicitacoes, ...) → IndexedDB → render
 ```
-O cache e SUBSTITUIDO completamente (registros deletados em outra maquina somem).
+- O cache e SUBSTITUIDO completamente (registros deletados em outra maquina somem),
+  **exceto** as tabelas listadas em `sync_erros` (timeout/erro no Postgres): nessas o
+  cache local e mantido e a tela avisa, em vez de zerar a lista.
+- **Anexos base64 (`arquivo_dados`, etc.) nao entram no sync** — baixar todos de uma vez
+  estourava o `statement_timeout` do Postgres (~8s) e a tabela voltava vazia. O botao
+  **Ver** busca o arquivo em `GET /api/certidoes/:id/arquivo` (1 registro) e guarda no
+  IndexedDB. Os anexos de licitacoes ainda vem no sync/`GET /api/licitacoes` (peso
+  atual: ~2.2MB por causa de um unico registro — proxima otimizacao).
 
 ### 8.2 Push (syncToServer) — somente com SYNC_ENABLED=true
 ```

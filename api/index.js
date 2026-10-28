@@ -1069,7 +1069,8 @@ async function vercelHandler(event) {
       if (!destinatariosData.length) {
         return json({ ok: true, msg: 'Nenhum destinatario cadastrado para enviar alertas.' })
       }
-      const { data: certidoes } = await getSupabase().from('certidoes').select('*')
+      const { data: certidoes } = await getSupabase().from('certidoes')
+        .select('id,empresa_id,cnpj,uf,cidade,tipo,data_emissao,data_validade,status,arquivo_nome,observacoes,criado_em,updated_at,deleted_at')
       const { data: empresas } = await getSupabase().from('companies').select('id, nome')
       const empMap = {}
       for (const e of (empresas || [])) empMap[e.id] = e.nome || ''
@@ -1114,7 +1115,8 @@ async function vercelHandler(event) {
       if (!destinatariosData.length) {
         return json({ ok: true, msg: 'Nenhum destinatario cadastrado para enviar alertas.' })
       }
-      const { data: licitacoes } = await getSupabase().from('licitacoes').select('*')
+      const { data: licitacoes } = await getSupabase().from('licitacoes')
+        .select('id,empresa_id,numero_licitacao,edital,nome_licitacao,cnpj,uf,cidade,objeto,contrato_id,valor,indice_reajuste,data_homologacao,data_inicio,data_fim,status,observacoes,criado_em,updated_at,deleted_at')
       const { data: empresas } = await getSupabase().from('companies').select('id, nome')
       const empMap = {}
       ;(empresas || []).forEach(e => { empMap[e.id] = e.nome })
@@ -2333,17 +2335,34 @@ async function vercelHandler(event) {
         const authErr = requireAuth(user)
         if (authErr) return authErr
         const since = queryParams.since || null
+        const falhas = []
+        // 1a tentativa + 1 retry para erros transitorios (ex.: PGRST303/JWT, 5xx).
+        // Nao retenta statement timeout: so estagnaria a resposta por mais 8s.
         const safeQuery = async (label, fn) => {
-          try {
-            const r = await fn()
-            if (r.error) { console.error(`[SYNC-GET] Erro em ${label}:`, r.error.message); return [] }
-            return r.data || []
-          } catch (e) { console.error(`[SYNC-GET] Excecao em ${label}:`, e.message); return [] }
+          for (let tentativa = 1; tentativa <= 2; tentativa++) {
+            try {
+              const r = await fn()
+              if (!r.error) return r.data || []
+              console.error(`[SYNC-GET] Erro em ${label} (tentativa ${tentativa}/2):`, r.error.message)
+              const ehTimeout = /timeout/i.test(r.error.message || '')
+              if (tentativa === 1 && !ehTimeout) { await new Promise(s => setTimeout(s, 300)); continue }
+              falhas.push(label)
+              return []
+            } catch (e) {
+              console.error(`[SYNC-GET] Excecao em ${label} (tentativa ${tentativa}/2):`, e.message)
+              if (tentativa === 1) { await new Promise(s => setTimeout(s, 300)); continue }
+              falhas.push(label)
+              return []
+            }
+          }
+          return []
         }
         const CONTRACT_COLS = 'id,numero,fornecedor,cnpj,objeto,valor_total,inicio,fim,tem_parcelas,qtd_parcelas,valor_parcela,dia_vencimento,responsavel,setor,obs,tipo,empresa_id,active,forma_pagamento,created_by,created_at,updated_at,arquivo_contrato'
         const PAYMENT_COLS = 'id,contract_id,descricao,vencimento,valor,contrato_num,data_pagamento,valor_pago,forma_pagamento,status,obs,created_by,paid_by,created_at,updated_at,deleted_at,comprovante'
         const ADDITIVE_COLS = 'id,contract_id,numero,data_aditivo,tipo,nova_data_fim,acrescimo_valor,descricao,created_by,created_at,updated_at,deleted_at,arquivo_contrato'
-        const CERTIDAO_COLS = 'id,empresa_id,cnpj,uf,cidade,tipo,data_emissao,data_validade,status,arquivo_nome,arquivo_dados,observacoes,criado_em,updated_at,deleted_at'
+        // anexos base64 (arquivo_dados) NAO entram no sync: baixar tudo estourava o statement_timeout do Postgres.
+        // O anexo e buscado sob demanda via GET /api/certidoes/:id/arquivo
+        const CERTIDAO_COLS = 'id,empresa_id,cnpj,uf,cidade,tipo,data_emissao,data_validade,status,arquivo_nome,observacoes,criado_em,updated_at,deleted_at'
         const LICITACAO_COLS = 'id,empresa_id,numero_licitacao,edital,nome_licitacao,cnpj,uf,cidade,objeto,contrato_id,valor,indice_reajuste,data_homologacao,data_inicio,data_fim,status,arquivos,observacoes,criado_em,updated_at,deleted_at'
         const DEST_COLS = 'id,email,nome,empresa_ids,setores,alertas,criado_em,updated_at,deleted_at'
         const ROLES_COLS = 'id,nome,descricao,is_system,created_at,updated_at,deleted_at'
@@ -2395,14 +2414,13 @@ async function vercelHandler(event) {
           ['company_groups', () => getSupabase().from('company_groups').select(COMPANY_GROUPS_COLS).order('nome')],
           ['company_group_members', () => getSupabase().from('company_group_members').select(COMPANY_GROUP_MEMBERS_COLS)],
         ]
-        const results = []
-        for (const [label, fn] of queries) {
+        const results = await Promise.all(queries.map(async ([label, fn]) => {
           const tq = Date.now()
           const r = await safeQuery(label, fn)
           console.log(`[SYNC-GET] ${label}: ${r.length} rows (${Date.now() - tq}ms)`)
-          results.push(r)
-        }
-        console.log('[SYNC-GET] Total queries:', Date.now() - t0, 'ms')
+          return r
+        }))
+        console.log('[SYNC-GET] Total queries:', Date.now() - t0, 'ms | falhas:', falhas.length ? falhas.join(', ') : 'nenhuma')
         const [contratos, pagamentos, usuarios, aditivos, empresas, destinatarios, certidoes, licitacoes, sectors, userSetores, tiposCertidao, certificadosDigitais, roles, rolePermissions, companyGroups, companyGroupMembers] = results
         const resp = {
           contratos, pagamentos, usuarios, aditivos, empresas,
@@ -2412,6 +2430,7 @@ async function vercelHandler(event) {
           roles, role_permissions: rolePermissions,
           company_groups: companyGroups,
           company_group_members: companyGroupMembers,
+          sync_erros: falhas,
           server_now: new Date().toISOString()
         }
         const respSize = Math.round(JSON.stringify(resp).length / 1024)
@@ -2664,12 +2683,13 @@ async function vercelHandler(event) {
           try {
             let arquivoDadosStr = null
             let arquivoNomeStr = ''
-            if (ct.arquivo) {
+            if (ct.arquivo && ct.arquivo.name) {
+              arquivoNomeStr = ct.arquivo.name
+              // so envia o base64 quando ele veio de verdade; registro local pode ter
+              // so o nome (o sync de leitura nao baixa anexos) - nesse caso nao mexe no
+              // arquivo_dados ja salvo no servidor
               const tmp = JSON.stringify(ct.arquivo)
-              if (tmp.length <= MAX_BASE64) {
-                arquivoDadosStr = tmp
-                arquivoNomeStr = ct.arquivo.name || ''
-              }
+              if (ct.arquivo.data && tmp.length <= MAX_BASE64) arquivoDadosStr = tmp
             }
             const incomingUpdatedCt = ct.updated_at || ct.criadoEm || new Date().toISOString()
             const incomingDeletedCt = ct.deleted_at || null
@@ -2936,6 +2956,24 @@ async function vercelHandler(event) {
       if (authErr) return authErr
       const { data } = await getSupabase().from('certidoes').select('*').order('criado_em', { ascending: false })
       return json(data || [])
+    }
+
+    // anexo da certidao baixado sob demanda (1 registro) - evita ler todos os base64 de uma vez
+    if (parts[0] === 'certidoes' && parts[1] && parts[2] === 'arquivo' && httpMethod === 'GET') {
+      const authErr = requireAuth(user)
+      if (authErr) return authErr
+      const { data, error } = await getSupabase().from('certidoes')
+        .select('id, arquivo_nome, arquivo_dados, updated_at')
+        .eq('id', parts[1])
+        .single()
+      if (error || !data) return json({ ok: false, erro: 'Certidao nao encontrada' }, 404)
+      return json({
+        ok: true,
+        id: data.id,
+        arquivo_nome: data.arquivo_nome || '',
+        arquivo_dados: data.arquivo_dados || '',
+        updated_at: data.updated_at || null
+      })
     }
 
     if (route === 'certidoes' && httpMethod === 'POST') {

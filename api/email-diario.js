@@ -46,28 +46,39 @@ async function getEmpresas() {
   return data || []
 }
 
+// Colunas SEM anexos base64: ler arquivo_dados/arquivos/etc de tudo estourava o
+// statement_timeout do Postgres e derrubava a leitura das tabelas inteiras.
 async function getContratos() {
-  const { data } = await getSupabase().from('contracts').select('*')
+  const { data } = await getSupabase().from('contracts')
+    .select('id,numero,fornecedor,cnpj,objeto,valor_total,inicio,fim,tem_parcelas,qtd_parcelas,valor_parcela,dia_vencimento,responsavel,setor,obs,tipo,empresa_id,active,forma_pagamento,created_by,created_at,updated_at')
   return data || []
 }
 
 async function getCertidoes() {
-  const { data } = await getSupabase().from('certidoes').select('*').is('deleted_at', null)
+  const { data } = await getSupabase().from('certidoes')
+    .select('id,empresa_id,cnpj,uf,cidade,tipo,data_emissao,data_validade,status,arquivo_nome,observacoes,criado_em,updated_at,deleted_at')
+    .is('deleted_at', null)
   return data || []
 }
 
 async function getLicitacoes() {
-  const { data } = await getSupabase().from('licitacoes').select('*').is('deleted_at', null)
+  const { data } = await getSupabase().from('licitacoes')
+    .select('id,empresa_id,numero_licitacao,edital,nome_licitacao,cnpj,uf,cidade,objeto,contrato_id,valor,indice_reajuste,data_homologacao,data_inicio,data_fim,status,observacoes,criado_em,updated_at,deleted_at')
+    .is('deleted_at', null)
   return data || []
 }
 
 async function getCertificadosDigitais() {
-  const { data } = await getSupabase().from('certificados_digitais').select('*').is('deleted_at', null)
+  const { data } = await getSupabase().from('certificados_digitais')
+    .select('id,empresa_id,cnpj,data_inclusao,data_vencimento,arquivo_nome,criado_em,updated_at,deleted_at')
+    .is('deleted_at', null)
   return data || []
 }
 
 async function getPayments() {
-  const { data } = await getSupabase().from('payments').select('*').is('deleted_at', null)
+  const { data } = await getSupabase().from('payments')
+    .select('id,contract_id,descricao,vencimento,valor,contrato_num,data_pagamento,valor_pago,forma_pagamento,status,obs,created_by,paid_by,created_at,updated_at,deleted_at')
+    .is('deleted_at', null)
   return data || []
 }
 

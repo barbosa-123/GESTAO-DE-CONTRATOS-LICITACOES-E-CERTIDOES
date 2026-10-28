@@ -2481,7 +2481,9 @@ function loadDataFromDB() {
       }
 
       showPage('dashboard', document.querySelector('nav button'));
-      if (SYNC_ENABLED) loadFromServer().then(() => syncToServer()).catch(e => console.error('[SYNC] Erro no sync inicial:', e));
+      // pull inicial SEMPRE (mesmo com SYNC_ENABLED=false): sem isso os dados so
+      // apareciam ao abrir uma aba ou clicar em "Atualizar"
+      loadFromServer().then(() => { if (SYNC_ENABLED) return syncToServer(); }).catch(e => console.error('[SYNC] Erro no sync inicial:', e));
 
       apiCall('GET', 'licitacoes').then(r => {
         console.log('[DEBUG-LC] API licitacoes response:', r);
@@ -3881,7 +3883,7 @@ function loadFromServer() {
       return {
         id: ct.id, empresaId: ct.empresa_id, cnpj: ct.cnpj || '', uf: ct.uf || '', cidade: ct.cidade || '',
         tipo: ct.tipo, dataEmissao: ct.data_emissao, dataValidade: ct.data_validade,
-        status: ct.status, arquivo: arquivo,
+        status: ct.status, arquivo: arquivo, arquivo_nome: ct.arquivo_nome || (arquivo && arquivo.name) || '',
         obs: ct.observacoes || '', criadoEm: ct.criado_em,
         updated_at: ct.updated_at || null, deleted_at: ct.deleted_at || null
       };
@@ -3901,10 +3903,24 @@ function loadFromServer() {
         updated_at: lc.updated_at || null, deleted_at: lc.deleted_at || null
       };
     });
-    cachedCertidoes = certidoes;
-    cachedLicitacoes = licitacoes;
-    cachedDestinatarios = destinatarios;
-    saveDestinatarios(cachedDestinatarios, true); saveCertidoes(cachedCertidoes); saveLicitacoes(cachedLicitacoes);
+    // sync_erros = tabelas que o servidor nao conseguiu ler (ex.: timeout no Postgres).
+    // Nessas mantemos o cache local em vez de substituir por lista vazia.
+    const falhas = Array.isArray(data.sync_erros) ? data.sync_erros : [];
+    const indSync = document.getElementById('sync-indicator');
+    if (falhas.length) {
+      console.warn('[SYNC] Falha ao ler do servidor (cache local mantido):', falhas.join(', '));
+      if (indSync) { indSync.style.display = 'inline'; indSync.style.color = '#f96'; indSync.textContent = '● Falha em: ' + falhas.join(', '); }
+      const agoraAviso = Date.now();
+      if (agoraAviso - (window._ultimaAvisoSyncFalha || 0) > 30000) {
+        window._ultimaAvisoSyncFalha = agoraAviso;
+        mostrarToast('Servidor nao respondeu: ' + falhas.join(', ') + '. Mantendo os dados ja carregados.', 'erro');
+      }
+    } else {
+      if (indSync) { indSync.style.display = 'inline'; indSync.style.color = '#8f8'; indSync.textContent = '● Sincronizado'; }
+    }
+    if (!falhas.includes('certidoes')) { cachedCertidoes = certidoes; saveCertidoes(cachedCertidoes); }
+    if (!falhas.includes('licitacoes')) { cachedLicitacoes = licitacoes; saveLicitacoes(cachedLicitacoes); }
+    if (!falhas.includes('destinatarios')) { cachedDestinatarios = destinatarios; saveDestinatarios(cachedDestinatarios, true); }
     _lastSyncAt = data.server_now || now();
     if (data.server_now) {
       _serverOffset = new Date(data.server_now).getTime() - Date.now();
@@ -3917,7 +3933,7 @@ function loadFromServer() {
       const id = activePage.id.replace('page-', '');
       if (id === 'dashboard') { popularFiltroGrupoDash(); renderDashboard(); }
     }
-    if (data.empresas) {
+    if (data.empresas && !falhas.includes('empresas')) {
       const serverEmpresas = data.empresas.map(e => ({
         id: e.id, nome: e.nome, cnpj: e.cnpj || '', uf_cnpj: e.uf_cnpj || '',
         criadoEm: e.criado_em, active: e.active !== undefined ? e.active : 1
@@ -3925,14 +3941,14 @@ function loadFromServer() {
       // Apenas atualiza cache/local - NAO reenvia ao servidor (apagaria uf_cnpj)
       cachedEmpresas = serverEmpresas; saveEmpresas(serverEmpresas, false);
     }
-    if (data.sectors && data.sectors.length) {
+    if (data.sectors && data.sectors.length && !falhas.includes('sectors')) {
       const serverSectors = data.sectors.map(s => ({
         id: s.id, nome: s.nome,
         active: s.active !== undefined ? s.active : 1, criadoEm: s.criado_em
       }));
       cachedSectors = serverSectors; saveSectors(serverSectors);
     }
-      if (data.user_setores && data.user_setores.length) {
+      if (data.user_setores && data.user_setores.length && !falhas.includes('user_setores')) {
         const grouped = {};
         data.user_setores.forEach(us => {
           if (!grouped[us.user_id]) grouped[us.user_id] = [];
@@ -4382,8 +4398,9 @@ function renderCertidoes(page) {
     const stLabel = { valida: 'Válida', vencida: 'Vencida', vencendo: 'Vencendo', pendente: 'Pendente' }[st];
     const stClass = { valida: 'badge-valida', vencida: 'badge-vencido', vencendo: 'badge-pendente', pendente: 'badge-pendente' }[st];
     const arq = c.arquivo;
-    const hasFile = arq && typeof arq === 'object' && !Array.isArray(arq) && arq.data;
-    const arqBtn = hasFile ? `<button class="btn btn-sm btn-primary" onclick="previewCertidaoArquivo('${c.id}')" style="padding:2px 8px;font-size:0.75rem;">Ver</button><span style="font-size:0.7rem;color:#888;margin-left:4px;">${c.updated_at ? fmtData(c.updated_at.slice(0,10)) : ''}</span>` : (arq ? `<span style="font-size:0.7rem;color:#c00;" title="Arquivo corrompido ou sem dados">⚠ Anexo</span>` : '—');
+    // anexo chega so com o nome (o sync nao baixa o base64); o botao Ver carrega sob demanda
+    const temAnexo = !!(c.arquivo_nome || (arq && (typeof arq === 'string' || arq.name || arq.data)));
+    const arqBtn = temAnexo ? `<button class="btn btn-sm btn-primary" onclick="previewCertidaoArquivo('${c.id}', this)" style="padding:2px 8px;font-size:0.75rem;">Ver</button><span style="font-size:0.7rem;color:#888;margin-left:4px;">${c.updated_at ? fmtData(c.updated_at.slice(0,10)) : ''}</span>` : '—';
     return `<tr>
       <td>${escapeHtml(emp?.nome || '—')}</td>
       <td>${c.cnpj || '—'}</td>
@@ -4407,27 +4424,52 @@ function arquivoData(obj) {
   return obj.data.replace(/'/g, "\\'");
 }
 
-window.previewCertidaoArquivo = function(id) {
+window.previewCertidaoArquivo = function(id, btn) {
   try {
     const c = getCertidoes().find(x => x.id === id);
     if (!c) { mostrarToast('Certidao nao encontrada.', 'erro'); return; }
     const arq = c.arquivo;
     console.log('[CERT-ARQ] id:', id, 'arquivo type:', typeof arq, 'arquivo:', arq ? { name: arq.name, dataLen: arq.data?.length, dataStart: (arq.data || '').slice(0, 40) } : null);
     if (arq && typeof arq === 'object' && !Array.isArray(arq) && arq.data) {
-      const name = arq.name || 'arquivo';
-      previewAnexo(arq.data, name);
-    } else if (arq && typeof arq === 'string') {
+      previewAnexo(arq.data, arq.name || 'arquivo');
+      return;
+    }
+    if (arq && typeof arq === 'string') {
       console.warn('[CERT-ARQ] arquivo is a string instead of object:', arq.slice(0, 100));
       try {
         const parsed = JSON.parse(arq);
         if (parsed && parsed.data) { previewAnexo(parsed.data, parsed.name || 'arquivo'); return; }
       } catch(e) {}
-      mostrarToast('Arquivo corrompido (formato invalido). Tente reenviar o anexo.', 'erro');
-    } else if (arq && arq.name && !arq.data) {
-      mostrarToast('Arquivo "' + arq.name + '" encontrado mas sem dados. O arquivo pode nao ter sido salvo corretamente.', 'erro');
-    } else {
-      mostrarToast('Nenhum arquivo anexado a esta certidao.', 'erro');
     }
+    // o sync nao baixa mais os anexos (base64 pesado): busca o arquivo sob demanda
+    const nome = (c.arquivo_nome || (arq && arq.name) || '').trim();
+    if (!nome) { mostrarToast('Nenhum arquivo anexado a esta certidao.', 'erro'); return; }
+    const textoOriginal = btn ? btn.innerHTML : null;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+    fetch('/api/certidoes/' + encodeURIComponent(id) + '/arquivo').then(r => {
+      if (r.status === 401) {
+        sessionStorage.removeItem('logged_in');
+        mostrarToast('Sessao expirada. Faca login novamente.', 'erro');
+        mostrarLogin();
+        return null;
+      }
+      if (!r.ok) return r.json().then(j => { throw new Error((j && j.erro) || ('Servidor retornou ' + r.status)); });
+      return r.json();
+    }).then(r => {
+      if (btn) { btn.disabled = false; btn.innerHTML = textoOriginal; }
+      if (!r || !r.ok) throw new Error((r && r.erro) || 'Resposta invalida do servidor');
+      if (!r.arquivo_dados) { mostrarToast('Arquivo "' + nome + '" sem dados salvos no servidor.', 'erro'); return; }
+      let baixado = null;
+      try { baixado = JSON.parse(r.arquivo_dados); } catch(e) {}
+      if (!baixado || !baixado.data) { mostrarToast('Arquivo corrompido (formato invalido). Tente reenviar o anexo.', 'erro'); return; }
+      const alvo = cachedCertidoes.find(x => x.id === id);
+      if (alvo) { alvo.arquivo = baixado; alvo.arquivo_nome = baixado.name || nome; saveCertidoes(cachedCertidoes); }
+      previewAnexo(baixado.data, baixado.name || nome);
+    }).catch(e => {
+      if (btn) { btn.disabled = false; btn.innerHTML = textoOriginal; }
+      console.error('[CERT-ARQ] Erro ao baixar arquivo:', e);
+      mostrarToast('Erro ao abrir arquivo: ' + e.message, 'erro');
+    });
   } catch(e) {
     console.error('[CERT-ARQ] Erro ao abrir arquivo:', e);
     mostrarToast('Erro ao abrir arquivo: ' + e.message, 'erro');
@@ -5189,13 +5231,11 @@ function abrirDetalheLicitacao(id) {
       const stLabel = { valida: 'Válida', vencendo: 'Vencendo', vencida: 'Vencida' }[st];
       const stClass = { valida: 'badge-valida', vencendo: 'badge-pendente', vencida: 'badge-vencido' }[st];
       const arq = c.arquivo;
-      const hasFile = arq && typeof arq === 'object' && !Array.isArray(arq) && arq.data;
+      const temAnexo = !!(c.arquivo_nome || (arq && (typeof arq === 'string' || arq.name || arq.data)));
       let anexoCell;
-      if (hasFile) {
-        const nomeArq = escapeHtml(arq.name || 'arquivo');
-        anexoCell = `<button class="btn btn-sm btn-primary" onclick="previewCertidaoArquivo('${c.id}')" style="padding:2px 8px;font-size:0.75rem;white-space:nowrap;">Ver</button> <span style="font-size:0.7rem;color:#666;display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;" title="${nomeArq}">${nomeArq}</span>`;
-      } else if (arq && arq.name) {
-        anexoCell = `<span style="font-size:0.7rem;color:#c00;" title="Arquivo sem dados salvos">⚠ ${escapeHtml(arq.name)}</span>`;
+      if (temAnexo) {
+        const nomeArq = escapeHtml(c.arquivo_nome || (arq && arq.name) || 'arquivo');
+        anexoCell = `<button class="btn btn-sm btn-primary" onclick="previewCertidaoArquivo('${c.id}', this)" style="padding:2px 8px;font-size:0.75rem;white-space:nowrap;">Ver</button> <span style="font-size:0.7rem;color:#666;display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;" title="${nomeArq}">${nomeArq}</span>`;
       } else {
         anexoCell = '—';
       }
