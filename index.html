@@ -1129,7 +1129,8 @@
         </div>
         <div class="form-group">
           <label>Documento (PDF/Imagem) *</label>
-          <input type="file" id="mc-arquivo" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" style="background:#fff;padding:6px;cursor:pointer;" required/>
+          <input type="file" id="mc-arquivo" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" style="background:#fff;padding:6px;cursor:pointer;"/>
+          <div id="mc-arquivo-atual" style="display:none;margin-top:6px;font-size:0.82rem;color:#555;"></div>
         </div>
         <div class="form-group full">
           <label>Observações</label>
@@ -4475,6 +4476,31 @@ window.previewCertidaoArquivo = function(id, btn) {
   }
 }
 
+// anexo no modal de certidao: na edicao o arquivo atual e mantido por padrao;
+// ele so e substituido com um novo arquivo ou removido pelo botao Remover
+let _mcArquivoAtualNome = '';
+let _mcArquivoRemovido = false;
+
+function renderMcArquivoAtual(certId) {
+  const box = document.getElementById('mc-arquivo-atual');
+  if (!box) return;
+  if (!_mcArquivoAtualNome || _mcArquivoRemovido) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = 'block';
+  box.innerHTML = 'Arquivo atual: <b>' + escapeHtml(_mcArquivoAtualNome) + '</b> ' +
+    '<button type="button" class="btn btn-sm btn-primary" onclick="previewCertidaoArquivo(\'' + escapeHtml(certId) + '\', this)" style="padding:1px 8px;font-size:0.72rem;margin-left:4px;">Ver</button> ' +
+    '<button type="button" class="btn btn-sm btn-danger" onclick="removerArquivoAtualCertidao()" style="padding:1px 8px;font-size:0.72rem;">Remover</button>';
+}
+
+function removerArquivoAtualCertidao() {
+  if (!confirm('Remover o arquivo anexado a esta certidao? A remocao so efetiva ao salvar.')) return;
+  _mcArquivoRemovido = true;
+  _mcArquivoAtualNome = '';
+  renderMcArquivoAtual(document.getElementById('mc-id')?.value || '');
+  const input = document.getElementById('mc-arquivo');
+  if (input) input.value = '';
+  mostrarToast('Arquivo marcado para remocao. Salve para confirmar.', 'sucesso');
+}
+
 // Filtro de certidoes por GRUPO de empresas (igual ao dashboard)
 let certFiltroEmpresaIds = [];
 let certGruposEmpresas = [];
@@ -4656,6 +4682,9 @@ async function abrirModalCertidao(cert) {
   document.getElementById('mc-cnpj').value = cert ? (cert.cnpj || '') : '';
   document.getElementById('mc-obs').value = cert ? (cert.obs || '') : '';
   document.getElementById('mc-arquivo').value = '';
+  _mcArquivoRemovido = false;
+  _mcArquivoAtualNome = cert ? (cert.arquivo_nome || (cert.arquivo && cert.arquivo.name) || '') : '';
+  renderMcArquivoAtual(cert ? cert.id : '');
   document.getElementById('modal-certidao-title').textContent = cert ? 'Editar Certidão' : 'Nova Certidão';
   popularModalCertidaoEmpresa();
   const selEmp = document.getElementById('mc-empresa');
@@ -4717,8 +4746,12 @@ async function salvarCertidao() {
   if (!uf) { mostrarToast('Informe a UF.', 'erro'); return; }
   if (!dataEmissao) { mostrarToast('Informe a Data de Emissão.', 'erro'); return; }
   if (!semValidade && !dataValidade) { mostrarToast('Informe a Data de Validade ou ative "Documento Sem Validade".', 'erro'); return; }
-  if (!arquivoInput.files || !arquivoInput.files[0]) { mostrarToast('Anexe o arquivo da certidão.', 'erro'); return; }
-  
+  const editId = document.getElementById('mc-id').value;
+  const temArquivoNovo = !!(arquivoInput.files && arquivoInput.files[0]);
+  // nova certidao exige anexo; na edicao o arquivo atual e mantido por padrao
+  if (!editId && !temArquivoNovo) { mostrarToast('Anexe o arquivo da certidão.', 'erro'); return; }
+  if (editId && !temArquivoNovo && !_mcArquivoRemovido && !_mcArquivoAtualNome) { mostrarToast('Anexe o arquivo da certidão.', 'erro'); return; }
+
   const cnpjNumeros = cnpj.replace(/\D/g, '');
   if (cnpjNumeros.length !== 14 && cnpjNumeros.length !== 11) {
     mostrarToast('CNPJ/CPF invalido. Informe um CNPJ com 14 digitos ou CPF com 11 digitos.', 'erro'); return;
@@ -4728,11 +4761,10 @@ async function salvarCertidao() {
   const obs = document.getElementById('mc-obs').value;
 
   let arquivo = null;
-  if (arquivoInput.files && arquivoInput.files[0]) {
+  if (temArquivoNovo) {
     arquivo = await fileToBase64(arquivoInput.files[0]);
   }
 
-  const editId = document.getElementById('mc-id').value;
   const certidoes = getCertidoes();
   const snapshot = JSON.parse(JSON.stringify(certidoes));
 
@@ -4742,7 +4774,9 @@ async function salvarCertidao() {
     if (idx === -1) return;
     const finalValidade = semValidade ? 'Sem Validade' : dataValidade;
     certObj = { ...certidoes[idx], empresaId, cnpj, uf, cidade, tipo, dataEmissao, dataValidade: finalValidade, semValidade: semValidade ? 1 : 0, status, obs, updated_at: now() };
-    if (arquivo) certObj.arquivo = arquivo;
+    if (arquivo) { certObj.arquivo = arquivo; certObj.arquivo_nome = arquivo.name || ''; }
+    else if (_mcArquivoRemovido) { certObj.arquivo = null; certObj.arquivo_nome = ''; }
+    // sem novo arquivo e sem remocao: mantem o anexo atual como esta no cache
   } else {
     certObj = {
       id: uid(), empresaId, cnpj, uf, cidade, tipo, dataEmissao, dataValidade: (semValidade ? 'Sem Validade' : dataValidade), semValidade: semValidade ? 1 : 0,
@@ -4755,9 +4789,17 @@ async function salvarCertidao() {
     cnpj: certObj.cnpj || '', uf: certObj.uf || '', cidade: certObj.cidade || '',
     tipo: certObj.tipo || '', data_emissao: certObj.dataEmissao || '',
     data_validade: certObj.dataValidade || '', status: certObj.status || 'pendente',
-    arquivo_nome: certObj.arquivo?.name || '', arquivo_dados: certObj.arquivo ? JSON.stringify(certObj.arquivo) : '',
     obs: certObj.obs || ''
   };
+  if (arquivo) {
+    payload.arquivo_nome = arquivo.name || '';
+    payload.arquivo_dados = JSON.stringify(arquivo);
+  } else if (_mcArquivoRemovido) {
+    // remocao explicita pelo usuario
+    payload.arquivo_nome = '';
+    payload.arquivo_dados = '';
+  }
+  // edicao sem alteracao no anexo: arquivo_* fica fora do payload e o servidor mantem o arquivo atual
   const method = editId ? 'PUT' : 'POST';
   const path = editId ? 'certidoes/' + editId : 'certidoes';
   try {

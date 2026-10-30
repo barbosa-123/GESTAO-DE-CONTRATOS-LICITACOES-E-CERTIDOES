@@ -1481,7 +1481,13 @@ async function vercelHandler(event) {
       if (body.data_inclusao !== undefined) upd.data_inclusao = (body.data_inclusao || '').trim()
       if (body.data_vencimento !== undefined) upd.data_vencimento = (body.data_vencimento || '').trim()
       if (body.arquivo_nome !== undefined) upd.arquivo_nome = (body.arquivo_nome || '').trim()
-      if (body.arquivo_base64 !== undefined) upd.arquivo_base64 = body.arquivo_base64
+      // mesmo criterio das certidoes: so troca com dados novos; apaga com remocao explicita
+      if (body.arquivo_base64 !== undefined) {
+        const dadosNovos = typeof body.arquivo_base64 === 'string' && body.arquivo_base64.trim() !== ''
+        const remocaoExplicita = body.arquivo_base64 === '' && (!body.arquivo_nome || body.arquivo_nome === '')
+        if (dadosNovos) upd.arquivo_base64 = body.arquivo_base64
+        else if (remocaoExplicita) upd.arquivo_base64 = ''
+      }
       upd.updated_at = new Date().toISOString()
       let { error: updErr } = await getSupabase().from('certificados_digitais').update(upd).eq('id', parts[1])
       if (updErr && (updErr.code === '42703' || /column .*(uf|senha)/i.test(updErr.message || ''))) {
@@ -3019,8 +3025,16 @@ async function vercelHandler(event) {
       if (body.data_emissao !== undefined) upd.data_emissao = body.data_emissao
       if (body.data_validade !== undefined) upd.data_validade = body.data_validade
       if (body.status !== undefined) upd.status = body.status
+      // anexos: substitui so quando chegam dados novos; apaga somente com remocao
+      // explicita do usuario (nome e dados vazios no mesmo payload)
       if (body.arquivo_nome !== undefined) upd.arquivo_nome = body.arquivo_nome
-      if (body.arquivo_dados !== undefined) upd.arquivo_dados = body.arquivo_dados
+      if (body.arquivo_dados !== undefined) {
+        const dadosNovos = typeof body.arquivo_dados === 'string' && body.arquivo_dados.trim() !== ''
+        const remocaoExplicita = body.arquivo_dados === '' && (!body.arquivo_nome || body.arquivo_nome === '')
+        if (dadosNovos) upd.arquivo_dados = body.arquivo_dados
+        else if (remocaoExplicita) upd.arquivo_dados = ''
+        // nome sem dados (payload antigo/legado): mantem o arquivo ja salvo no servidor
+      }
       if (body.obs !== undefined) upd.observacoes = body.obs
       if (body.deleted_at !== undefined) upd.deleted_at = body.deleted_at || null
       upd.updated_at = new Date().toISOString()

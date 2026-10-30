@@ -304,6 +304,19 @@ POST /api/sync com todos os registros do cache
 - Certidoes/licitacoes com `deleted_at` no servidor nao sao "des-deletadas" pelo cliente
 - Cooldown de 30s pos-sync (`SYNC_COOLDOWN_MS`) e debounce de 30s no realtime
 
+### 8.4 Anexos na edicao (retencao)
+O arquivo de uma certidao so sai do sistema quando o usuario manda:
+- **Editar sem mexer no anexo**: o payload nem leva `arquivo_nome`/`arquivo_dados` e o
+  servidor mantem o arquivo salvo (antes era obrigatorio reanexar em toda edicao).
+- **Novo arquivo escolhido**: substitui o atual.
+- **Botao Remover no modal + Salvar**: envia `arquivo_nome=''` e `arquivo_dados=''`
+  (remocao explicita) e o servidor apaga.
+- **Excluir o lancamento**: soft delete (`deleted_at`), arquivo vai junto.
+- No servidor (`PUT /api/certidoes/:id` e `PUT /api/certificados-digitais/:id`): dados
+  vazios **nao** apagam o arquivo salvo; so apaga quando os dois campos chegam vazios
+  (remocao explicita). Um cliente legado/bugado que envie `arquivo_dados=''` com nome
+  nao consegue mais apagar o anexo.
+
 ---
 
 ## 9. SEGURANCA
