@@ -220,6 +220,11 @@
     }
     tr:hover td { background: #f7f9fc; }
     #tb-contratos td { white-space: nowrap; font-weight: 500; color: #222; }
+    #page-licitacoes table { min-width: 1500px; }
+    #page-licitacoes th { white-space: nowrap; }
+    #tb-licitacoes td { white-space: nowrap; }
+    #tb-licitacoes td:nth-child(2),
+    #tb-licitacoes td:nth-child(5) { white-space: normal; min-width: 220px; max-width: 340px; }
 
     .badge {
       display: inline-block;
@@ -1021,7 +1026,7 @@
           </select>
         </div>
         <div class="form-group" style="min-width:160px;">
-          <label>Nº Licitação</label>
+          <label>N° DE IDENTIFICAÇÃO</label>
           <input type="text" id="filtro-lc-numero" placeholder="Buscar..." oninput="renderLicitacoes()"/>
         </div>
       </div>
@@ -1029,7 +1034,7 @@
         <table>
           <thead>
             <tr id="lc-header-row">
-              <th>Nº Licitação</th><th>Nome</th><th>CNPJ</th><th>Empresa</th><th>Objeto</th>
+              <th>N° DE IDENTIFICAÇÃO</th><th>Contratante</th><th>CNPJ</th><th>Empresa</th><th>SERVIÇO DE ALIMENTAÇÃO</th>
               <th>Valor do Contrato</th><th>Índice Reajuste</th><th>Vigência</th><th>Status</th><th>Anexo</th><th>Ações</th>
             </tr>
           </thead>
@@ -1152,12 +1157,18 @@
       <input type="hidden" id="ml-id"/>
       <div class="form-grid">
         <div class="form-group">
-          <label>Nº Licitação *</label>
+          <label>N° DE IDENTIFICAÇÃO *</label>
           <input type="text" id="ml-numero" placeholder="Ex: 001/2026" oninput="toUpper(this)"/>
         </div>
         <div class="form-group">
-          <label>Nome da Licitação</label>
-          <input type="text" id="ml-nome" placeholder="Nome/descrição da licitação" oninput="toUpper(this)"/>
+          <label>Contratante</label>
+          <input type="text" id="ml-nome" placeholder="Nome do contratante" oninput="toUpper(this)"/>
+        </div>
+        <div class="form-group">
+          <label>Tipo</label>
+          <select id="ml-tipo">
+            <option value="">Selecione...</option>
+          </select>
         </div>
         <div class="form-group">
           <label>Edital</label>
@@ -1176,8 +1187,10 @@
           <div id="ml-cidade-dropdown" class="cidade-dropdown"></div>
         </div>
         <div class="form-group full">
-          <label>Objeto *</label>
-          <input type="text" id="ml-objeto" placeholder="Descrição do objeto" oninput="toUpper(this)"/>
+          <label>SERVIÇO DE ALIMENTAÇÃO *</label>
+          <select id="ml-objeto" style="padding:9px 12px;border:1.5px solid #d0d7e3;border-radius:6px;font-size:0.95rem;background:#fafbfd;width:100%;">
+            <option value="">Selecione...</option>
+          </select>
         </div>
         <div class="form-group">
           <label>CNPJ *</label>
@@ -1186,7 +1199,7 @@
         </div>
         <div class="form-group">
           <label>Empresa Vencedora</label>
-          <select id="ml-empresa" onchange="document.getElementById('ml-cnpj-msg').innerHTML=MSG_CNPJ_PLACEHOLDER"><option value="">Selecione...</option></select>
+          <select id="ml-empresa" disabled title="Preenchido automaticamente pelo CNPJ"><option value="">Preenchido automaticamente pelo CNPJ</option></select>
         </div>
 
         <div class="form-group">
@@ -1322,6 +1335,8 @@
         <button id="subnav-certificados-digitais" onclick="showConfigSub('certificados-digitais')">Certificados Digitais</button>
         <button id="subnav-setores" onclick="showConfigSub('setores')">Setores</button>
         <button id="subnav-tipos" onclick="showConfigSub('tipos')">Tipos Certidão</button>
+        <button id="subnav-tipos-licitacao" onclick="showConfigSub('tipos-licitacao')">Tipos Licitação</button>
+        <button id="subnav-objeto-servicos" onclick="showConfigSub('objeto-servicos')">Serviços Alimentação</button>
         <button id="subnav-destinatarios" onclick="showConfigSub('destinatarios')">Destinatários</button>
         <button id="subnav-email" onclick="showConfigSub('email')">E-mail</button>
         <button id="subnav-historico" onclick="showConfigSub('historico')">Histórico</button>
@@ -1543,6 +1558,52 @@
               <tr><th>#</th><th>Tipo de Certidão</th><th>Ações</th></tr>
             </thead>
             <tbody id="tb-tipos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIPOS DE LICITACAO -->
+    <div id="config-sub-tipos-licitacao" class="config-section">
+      <div class="card">
+        <h2>Tipos de Licitação</h2>
+        <p style="margin-bottom:16px;color:#666;font-size:0.9rem;">Cadastre os tipos que aparecerão no campo "Tipo" do formulário de Nova Licitação.</p>
+        <div style="display:flex;gap:8px;margin-bottom:16px;align-items:end;">
+          <div class="form-group" style="flex:1;">
+            <label>Novo Tipo</label>
+            <input type="text" id="novo-tipo-licitacao-input" placeholder="Ex: CONTRATO" onkeydown="if(event.key==='Enter')salvarTipoLicitacao()" oninput="toUpper(this)"/>
+          </div>
+          <button id="btn-salvar-tipo-licitacao" class="btn btn-primary" onclick="salvarTipoLicitacao()">Adicionar</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Tipo de Licitação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tb-tipos-licitacao"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SERVICOS DE ALIMENTACAO -->
+    <div id="config-sub-objeto-servicos" class="config-section">
+      <div class="card">
+        <h2>Serviços de Alimentação</h2>
+        <p style="margin-bottom:16px;color:#666;font-size:0.9rem;">Cadastre as classificações que aparecerão no campo "Serviço de Alimentação" do formulário de Nova Licitação.</p>
+        <div style="display:flex;gap:8px;margin-bottom:16px;align-items:end;">
+          <div class="form-group" style="flex:1;">
+            <label>Nova Classificação</label>
+            <input type="text" id="novo-objeto-servico-input" placeholder="Ex: Hospitalar" onkeydown="if(event.key==='Enter')salvarObjetoServico()" oninput="toUpper(this)"/>
+          </div>
+          <button id="btn-salvar-objeto-servico" class="btn btn-primary" onclick="salvarObjetoServico()">Adicionar</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Serviço de Alimentação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tb-objeto-servicos"></tbody>
           </table>
         </div>
       </div>
@@ -2334,6 +2395,8 @@ function doResetPassword() {
 let db;
 let cachedTipos = [];
 let cachedTiposCertidao = [];
+let cachedTiposLicitacao = [];
+let cachedObjetoServicos = [];
 let cachedEmpresas = [];
 let cachedUserEmpresas = [];
 let cachedDestinatarios = [];
@@ -2343,12 +2406,14 @@ let cachedCertidoes = [];
 let cachedLicitacoes = [];
 let cachedCertificadosDigitais = [];
 
-const requestDB = indexedDB.open("ControleContratos", 8);
+const requestDB = indexedDB.open("ControleContratos", 9);
 requestDB.onupgradeneeded = (e) => {
   db = e.target.result;
   console.log('IndexedDB: upgrade needed, version', e.oldVersion, '->', e.newVersion);
   if (!db.objectStoreNames.contains("tipos")) { db.createObjectStore("tipos", { keyPath: "id" }); console.log('Created store: tipos'); }
   if (!db.objectStoreNames.contains("tipos_certidao")) { db.createObjectStore("tipos_certidao", { keyPath: "id" }); console.log('Created store: tipos_certidao'); }
+  if (!db.objectStoreNames.contains("tipos_licitacao")) { db.createObjectStore("tipos_licitacao", { keyPath: "id" }); console.log('Created store: tipos_licitacao'); }
+  if (!db.objectStoreNames.contains("objeto_servicos")) { db.createObjectStore("objeto_servicos", { keyPath: "id" }); console.log('Created store: objeto_servicos'); }
   if (!db.objectStoreNames.contains("empresas")) { db.createObjectStore("empresas", { keyPath: "id" }); console.log('Created store: empresas'); }
   if (!db.objectStoreNames.contains("user_empresas")) { db.createObjectStore("user_empresas", { keyPath: "userId" }); console.log('Created store: user_empresas'); }
   if (!db.objectStoreNames.contains("destinatarios")) { db.createObjectStore("destinatarios", { keyPath: "id" }); console.log('Created store: destinatarios'); }
@@ -2414,8 +2479,8 @@ function loadDataFromDB() {
     }
   }
 
-  carregar(["tipos", "tipos_certidao", "empresas", "user_empresas", "destinatarios", "sectors", "user_setores", "certidoes", "licitacoes", "certificados_digitais"], (r2) => {
-      console.log('Loaded tipos:', r2.tipos?.length, 'tipos_certidao:', r2.tipos_certidao?.length, 'empresas:', r2.empresas?.length, 'user_empresas:', r2.user_empresas?.length, 'sectors:', r2.sectors?.length, 'user_setores:', r2.user_setores?.length, 'certificados_digitais:', r2.certificados_digitais?.length);
+  carregar(["tipos", "tipos_certidao", "tipos_licitacao", "objeto_servicos", "empresas", "user_empresas", "destinatarios", "sectors", "user_setores", "certidoes", "licitacoes", "certificados_digitais"], (r2) => {
+      console.log('Loaded tipos:', r2.tipos?.length, 'tipos_certidao:', r2.tipos_certidao?.length, 'tipos_licitacao:', r2.tipos_licitacao?.length, 'objeto_servicos:', r2.objeto_servicos?.length, 'empresas:', r2.empresas?.length, 'user_empresas:', r2.user_empresas?.length, 'sectors:', r2.sectors?.length, 'user_setores:', r2.user_setores?.length, 'certificados_digitais:', r2.certificados_digitais?.length);
       cachedTipos = r2.tipos || [];
       // Deduplica tipos por nome (corrige duplicatas de upgrades anteriores)
       const seen = new Set();
@@ -2439,7 +2504,33 @@ function loadDataFromDB() {
       cachedCertidoes = r2.certidoes || [];
       cachedLicitacoes = r2.licitacoes || [];
       cachedTiposCertidao = r2.tipos_certidao || [];
+      cachedTiposLicitacao = r2.tipos_licitacao || [];
+      cachedObjetoServicos = r2.objeto_servicos || [];
       cachedCertificadosDigitais = r2.certificados_digitais || [];
+
+      if (cachedTiposLicitacao.length === 0) {
+        try {
+          const defaults = ['CONTRATO', 'EDITAL', 'PROCESSO'];
+          cachedTiposLicitacao = defaults.map(nome => ({ id: uid(), nome, active: 1, criadoEm: new Date().toISOString() }));
+          const tw = db.transaction("tipos_licitacao", "readwrite");
+          cachedTiposLicitacao.forEach(s => tw.objectStore("tipos_licitacao").put(s));
+          console.log('Seed de tipos_licitacao criado localmente');
+        } catch(e) {
+          console.warn('Erro ao criar seed de tipos_licitacao:', e);
+        }
+      }
+
+      if (cachedObjetoServicos.length === 0) {
+        try {
+          const defaults = ['Hospitalar', 'merenda escolar', 'industria'];
+          cachedObjetoServicos = defaults.map(nome => ({ id: uid(), nome, active: 1, criadoEm: new Date().toISOString() }));
+          const tw = db.transaction("objeto_servicos", "readwrite");
+          cachedObjetoServicos.forEach(s => tw.objectStore("objeto_servicos").put(s));
+          console.log('Seed de objeto_servicos criado localmente');
+        } catch(e) {
+          console.warn('Erro ao criar seed de objeto_servicos:', e);
+        }
+      }
 
       if (cachedTiposCertidao.length === 0) {
         try {
@@ -2708,6 +2799,28 @@ function saveTiposCertidao(arr) {
   } catch (e) { console.error('[DB] saveTiposCertidao erro:', e.message); }
 }
 
+function getTiposLicitacao() { return cachedTiposLicitacao; }
+function saveTiposLicitacao(arr) {
+  cachedTiposLicitacao = arr;
+  try {
+    if (!db) return;
+    const t = db.transaction("tipos_licitacao", "readwrite");
+    t.objectStore("tipos_licitacao").clear();
+    arr.forEach(a => t.objectStore("tipos_licitacao").put(a));
+  } catch (e) { console.error('[DB] saveTiposLicitacao erro:', e.message); }
+}
+
+function getObjetoServicos() { return cachedObjetoServicos; }
+function saveObjetoServicos(arr) {
+  cachedObjetoServicos = arr;
+  try {
+    if (!db) return;
+    const t = db.transaction("objeto_servicos", "readwrite");
+    t.objectStore("objeto_servicos").clear();
+    arr.forEach(a => t.objectStore("objeto_servicos").put(a));
+  } catch (e) { console.error('[DB] saveObjetoServicos erro:', e.message); }
+}
+
 function renderTiposConfig() {
   const tb = document.getElementById('tb-tipos');
   if (!tb) return;
@@ -2795,6 +2908,222 @@ function inativarTipo(id) {
   renderTiposConfig();
   popularModalCertidaoTipo();
   mostrarToast(`Tipo ${t.active ? 'ativado' : 'inativado'} com sucesso.`, 'sucesso');
+}
+
+// ===================== TIPOS DE LICITACAO (CATALOGO) =====================
+let _editandoTipoLicitacaoId = null;
+
+function renderTiposLicitacaoConfig() {
+  const tb = document.getElementById('tb-tipos-licitacao');
+  if (!tb) return;
+  const tipos = getTiposLicitacao();
+  if (!tipos.length) {
+    tb.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#aaa;padding:32px">Nenhum tipo cadastrado.</td></tr>';
+    return;
+  }
+  const canDelete = pode('tipos_licitacao', 'delete');
+  tb.innerHTML = tipos.map((t, i) => {
+    const ativo = t.active !== 0;
+    return `<tr${ativo ? '' : ' style="opacity:0.55"'}>
+    <td>${i + 1}</td>
+    <td>${escapeHtml(t.nome)} ${ativo ? '' : '<span class="badge badge-vencido">Inativo</span>'}</td>
+    <td style="display:flex;gap:4px;">
+      <button class="btn btn-sm btn-primary" onclick="editarTipoLicitacao('${t.id}')" style="padding:2px 8px;font-size:0.75rem;">Editar</button>
+      <button class="btn btn-sm ${ativo ? 'btn-warning' : 'btn-secondary'}" onclick="inativarTipoLicitacao('${t.id}')" style="padding:2px 8px;font-size:0.75rem;">${ativo ? 'Inativar' : 'Ativar'}</button>
+      ${canDelete ? `<button class="btn btn-sm btn-danger" onclick="excluirTipoLicitacao('${t.id}')" style="padding:2px 8px;font-size:0.75rem;">Excluir</button>` : ''}
+    </td>
+  </tr>`}).join('');
+}
+
+function limparFormTipoLicitacao() {
+  _editandoTipoLicitacaoId = null;
+  const input = document.getElementById('novo-tipo-licitacao-input');
+  if (input) input.value = '';
+  const btn = document.getElementById('btn-salvar-tipo-licitacao');
+  if (btn) btn.textContent = 'Adicionar';
+}
+
+function editarTipoLicitacao(id) {
+  const t = getTiposLicitacao().find(x => x.id === id);
+  if (!t) return;
+  _editandoTipoLicitacaoId = id;
+  const input = document.getElementById('novo-tipo-licitacao-input');
+  if (input) input.value = t.nome;
+  const btn = document.getElementById('btn-salvar-tipo-licitacao');
+  if (btn) btn.textContent = 'Salvar';
+}
+
+async function salvarTipoLicitacao() {
+  const input = document.getElementById('novo-tipo-licitacao-input');
+  const nome = input.value.trim();
+  if (!nome) { mostrarToast('Informe o nome do tipo de licitação.', 'erro'); return; }
+  const tipos = getTiposLicitacao();
+  const duplicata = tipos.find(t => t.nome.toLowerCase() === nome.toLowerCase() && t.id !== _editandoTipoLicitacaoId);
+  if (duplicata) { mostrarToast('Este tipo de licitação já existe.', 'erro'); return; }
+
+  try {
+    if (_editandoTipoLicitacaoId) {
+      const r = await apiCall('PUT', 'tipos-licitacao/' + _editandoTipoLicitacaoId, { nome });
+      if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao salvar tipo');
+      const idx = tipos.findIndex(t => t.id === _editandoTipoLicitacaoId);
+      if (idx !== -1) tipos[idx] = { ...tipos[idx], nome };
+      mostrarToast('Tipo de licitação atualizado com sucesso!', 'sucesso');
+    } else {
+      const newId = uid();
+      const r = await apiCall('POST', 'tipos-licitacao', { id: newId, nome, active: 1 });
+      if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao salvar tipo');
+      tipos.push({ id: newId, nome, active: 1, criadoEm: new Date().toISOString() });
+      mostrarToast('Tipo de licitação cadastrado com sucesso!', 'sucesso');
+    }
+    saveTiposLicitacao(tipos);
+    limparFormTipoLicitacao();
+    renderTiposLicitacaoConfig();
+    popularModalLicitacaoTipos();
+  } catch (e) {
+    mostrarToast('Erro ao salvar tipo de licitação: ' + e.message, 'erro');
+  }
+}
+
+async function excluirTipoLicitacao(id) {
+  if (!confirm('Excluir este tipo de licitação?')) return;
+  try {
+    const r = await apiCall('DELETE', 'tipos-licitacao/' + id);
+    if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao excluir tipo');
+    const tipos = getTiposLicitacao().filter(t => t.id !== id);
+    saveTiposLicitacao(tipos);
+    if (_editandoTipoLicitacaoId === id) limparFormTipoLicitacao();
+    renderTiposLicitacaoConfig();
+    popularModalLicitacaoTipos();
+    mostrarToast('Tipo de licitação excluído com sucesso.', 'sucesso');
+  } catch (e) {
+    mostrarToast('Erro ao excluir tipo de licitação: ' + e.message, 'erro');
+  }
+}
+
+async function inativarTipoLicitacao(id) {
+  const tipos = getTiposLicitacao();
+  const t = tipos.find(x => x.id === id);
+  if (!t) return;
+  const novoActive = t.active === 0 ? 1 : 0;
+  try {
+    const r = await apiCall('PUT', 'tipos-licitacao/' + id, { active: novoActive });
+    if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao atualizar tipo');
+    t.active = novoActive;
+    saveTiposLicitacao(tipos);
+    renderTiposLicitacaoConfig();
+    popularModalLicitacaoTipos();
+    mostrarToast(`Tipo ${t.active ? 'ativado' : 'inativado'} com sucesso.`, 'sucesso');
+  } catch (e) {
+    mostrarToast('Erro ao atualizar tipo de licitação: ' + e.message, 'erro');
+  }
+}
+
+// ===================== SERVICOS DE ALIMENTACAO (CATALOGO) =====================
+let _editandoObjetoServicoId = null;
+
+function renderObjetoServicosConfig() {
+  const tb = document.getElementById('tb-objeto-servicos');
+  if (!tb) return;
+  const objetos = getObjetoServicos();
+  if (!objetos.length) {
+    tb.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#aaa;padding:32px">Nenhuma classificação cadastrada.</td></tr>';
+    return;
+  }
+  const canDelete = pode('objeto_servicos', 'delete');
+  tb.innerHTML = objetos.map((t, i) => {
+    const ativo = t.active !== 0;
+    return `<tr${ativo ? '' : ' style="opacity:0.55"'}>
+    <td>${i + 1}</td>
+    <td>${escapeHtml(t.nome)} ${ativo ? '' : '<span class="badge badge-vencido">Inativo</span>'}</td>
+    <td style="display:flex;gap:4px;">
+      <button class="btn btn-sm btn-primary" onclick="editarObjetoServico('${t.id}')" style="padding:2px 8px;font-size:0.75rem;">Editar</button>
+      <button class="btn btn-sm ${ativo ? 'btn-warning' : 'btn-secondary'}" onclick="inativarObjetoServico('${t.id}')" style="padding:2px 8px;font-size:0.75rem;">${ativo ? 'Inativar' : 'Ativar'}</button>
+      ${canDelete ? `<button class="btn btn-sm btn-danger" onclick="excluirObjetoServico('${t.id}')" style="padding:2px 8px;font-size:0.75rem;">Excluir</button>` : ''}
+    </td>
+  </tr>`}).join('');
+}
+
+function limparFormObjetoServico() {
+  _editandoObjetoServicoId = null;
+  const input = document.getElementById('novo-objeto-servico-input');
+  if (input) input.value = '';
+  const btn = document.getElementById('btn-salvar-objeto-servico');
+  if (btn) btn.textContent = 'Adicionar';
+}
+
+function editarObjetoServico(id) {
+  const t = getObjetoServicos().find(x => x.id === id);
+  if (!t) return;
+  _editandoObjetoServicoId = id;
+  const input = document.getElementById('novo-objeto-servico-input');
+  if (input) input.value = t.nome;
+  const btn = document.getElementById('btn-salvar-objeto-servico');
+  if (btn) btn.textContent = 'Salvar';
+}
+
+async function salvarObjetoServico() {
+  const input = document.getElementById('novo-objeto-servico-input');
+  const nome = input.value.trim();
+  if (!nome) { mostrarToast('Informe o nome da classificação.', 'erro'); return; }
+  const objetos = getObjetoServicos();
+  const duplicata = objetos.find(t => t.nome.toLowerCase() === nome.toLowerCase() && t.id !== _editandoObjetoServicoId);
+  if (duplicata) { mostrarToast('Esta classificação já existe.', 'erro'); return; }
+
+  try {
+    if (_editandoObjetoServicoId) {
+      const r = await apiCall('PUT', 'objeto-servicos/' + _editandoObjetoServicoId, { nome });
+      if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao salvar classificação');
+      const idx = objetos.findIndex(t => t.id === _editandoObjetoServicoId);
+      if (idx !== -1) objetos[idx] = { ...objetos[idx], nome };
+      mostrarToast('Classificação atualizada com sucesso!', 'sucesso');
+    } else {
+      const newId = uid();
+      const r = await apiCall('POST', 'objeto-servicos', { id: newId, nome, active: 1 });
+      if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao salvar classificação');
+      objetos.push({ id: newId, nome, active: 1, criadoEm: new Date().toISOString() });
+      mostrarToast('Classificação cadastrada com sucesso!', 'sucesso');
+    }
+    saveObjetoServicos(objetos);
+    limparFormObjetoServico();
+    renderObjetoServicosConfig();
+    popularModalLicitacaoObjetos();
+  } catch (e) {
+    mostrarToast('Erro ao salvar classificação: ' + e.message, 'erro');
+  }
+}
+
+async function excluirObjetoServico(id) {
+  if (!confirm('Excluir esta classificação?')) return;
+  try {
+    const r = await apiCall('DELETE', 'objeto-servicos/' + id);
+    if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao excluir classificação');
+    const objetos = getObjetoServicos().filter(t => t.id !== id);
+    saveObjetoServicos(objetos);
+    if (_editandoObjetoServicoId === id) limparFormObjetoServico();
+    renderObjetoServicosConfig();
+    popularModalLicitacaoObjetos();
+    mostrarToast('Classificação excluída com sucesso.', 'sucesso');
+  } catch (e) {
+    mostrarToast('Erro ao excluir classificação: ' + e.message, 'erro');
+  }
+}
+
+async function inativarObjetoServico(id) {
+  const objetos = getObjetoServicos();
+  const t = objetos.find(x => x.id === id);
+  if (!t) return;
+  const novoActive = t.active === 0 ? 1 : 0;
+  try {
+    const r = await apiCall('PUT', 'objeto-servicos/' + id, { active: novoActive });
+    if (!r || !r.ok) throw new Error(r?.erro || 'Erro ao atualizar classificação');
+    t.active = novoActive;
+    saveObjetoServicos(objetos);
+    renderObjetoServicosConfig();
+    popularModalLicitacaoObjetos();
+    mostrarToast(`Classificação ${t.active ? 'ativada' : 'inativada'} com sucesso.`, 'sucesso');
+  } catch (e) {
+    mostrarToast('Erro ao atualizar classificação: ' + e.message, 'erro');
+  }
 }
 
 // ===================== EMPRESAS =====================
@@ -3896,7 +4225,7 @@ function loadFromServer() {
         id: lc.id, numeroLicitacao: lc.numero_licitacao, edital: lc.edital,
         nomeLicitacao: lc.nome_licitacao || '', cnpj: lc.cnpj || '',
         uf: lc.uf || '', cidade: lc.cidade || '',
-        objeto: lc.objeto, empresaId: lc.empresa_id, contratoId: lc.contrato_id,
+        objeto: lc.objeto, tipo: lc.tipo || '', empresaId: lc.empresa_id, contratoId: lc.contrato_id,
         valor: lc.valor, dataHomologacao: lc.data_homologacao,
         dataInicio: lc.data_inicio, dataFim: lc.data_fim,
         status: lc.status, arquivos: arquivos,
@@ -3948,6 +4277,20 @@ function loadFromServer() {
         active: s.active !== undefined ? s.active : 1, criadoEm: s.criado_em
       }));
       cachedSectors = serverSectors; saveSectors(serverSectors);
+    }
+    if (data.tipos_licitacao && data.tipos_licitacao.length && !falhas.includes('tipos_licitacao')) {
+      const serverTiposLc = data.tipos_licitacao.map(t => ({
+        id: t.id, nome: t.nome,
+        active: t.active !== undefined ? t.active : 1, criadoEm: t.criado_em
+      }));
+      cachedTiposLicitacao = serverTiposLc; saveTiposLicitacao(serverTiposLc);
+    }
+    if (data.objeto_servicos && data.objeto_servicos.length && !falhas.includes('objeto_servicos')) {
+      const serverObjetos = data.objeto_servicos.map(t => ({
+        id: t.id, nome: t.nome,
+        active: t.active !== undefined ? t.active : 1, criadoEm: t.criado_em
+      }));
+      cachedObjetoServicos = serverObjetos; saveObjetoServicos(serverObjetos);
     }
       if (data.user_setores && data.user_setores.length && !falhas.includes('user_setores')) {
         const grouped = {};
@@ -4931,12 +5274,14 @@ function popularFiltroEmpresaLicitacoes() {
 function popularModalLicitacaoEmpresa() {
   const sel = document.getElementById('ml-empresa');
   if (!sel) return;
-  sel.innerHTML = '<option value="">Selecione...</option>';
+  sel.innerHTML = '<option value="">Preenchido automaticamente pelo CNPJ</option>';
   getEmpresas().filter(e => e.active !== 0).forEach(e => {
     const opt = document.createElement('option');
-    opt.value = e.id; opt.textContent = e.nome;
+    const uf = (e.uf_cnpj || '').toUpperCase().trim();
+    opt.value = e.id; opt.textContent = e.nome + (uf ? ' (' + uf + ')' : '');
     sel.appendChild(opt);
   });
+  sel.disabled = true;
 }
 
 function onCnpjLicitacaoLookup() {
@@ -4945,21 +5290,56 @@ function onCnpjLicitacaoLookup() {
   const sel = document.getElementById('ml-empresa');
   if (!input || !msg || !sel) return;
   const digitos = (input.value || '').replace(/\D/g, '');
-  if (digitos.length !== 14 && digitos.length !== 11) { sel.disabled = false; msg.innerHTML = MSG_CNPJ_PLACEHOLDER; return; }
+  if (digitos.length !== 14 && digitos.length !== 11) {
+    sel.disabled = true;
+    sel.value = '';
+    msg.innerHTML = MSG_CNPJ_PLACEHOLDER;
+    return;
+  }
   const encontrada = getEmpresas().filter(e => e.active !== 0).find(e => (e.cnpj || '').replace(/\D/g, '') === digitos);
   if (encontrada) {
     sel.value = encontrada.id;
     sel.disabled = true;
-    msg.innerHTML = '<span style="color:#2e7d52;font-weight:600;">&#10003; Empresa encontrada: ' + escapeHtml(encontrada.nome) + '</span>';
+    const ufEmp = (encontrada.uf_cnpj || '').toUpperCase().trim();
+    msg.innerHTML = '<span style="color:#2e7d52;font-weight:600;">&#10003; Empresa encontrada: ' + escapeHtml(encontrada.nome) + (ufEmp ? ' &middot; UF do CNPJ: ' + escapeHtml(ufEmp) : '') + '</span>';
   } else {
-    sel.disabled = false;
-    if (!document.getElementById('ml-id').value) {
-      sel.value = '';
-      msg.innerHTML = '<span style="color:#b45309;">CNPJ não encontrado. <a href="javascript:void(0)" onclick="fecharModal(\'modal-licitacao\');showConfigSub(\'empresas\')" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">Cadastre a empresa em Empresas &rsaquo;</a></span>';
-    } else {
-      msg.innerHTML = MSG_CNPJ_PLACEHOLDER;
-    }
+    sel.disabled = true;
+    const editId = document.getElementById('ml-id').value;
+    const empAtual = getEmpresas().find(e => e.id === sel.value);
+    const cnpjAtual = empAtual ? (empAtual.cnpj || '').replace(/\D/g, '') : '';
+    if (!editId || cnpjAtual !== digitos) sel.value = '';
+    msg.innerHTML = '<span style="color:#b45309;">CNPJ não cadastrado. <a href="javascript:void(0)" onclick="fecharModal(\'modal-licitacao\');showConfigSub(\'empresas\')" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">Cadastre a empresa/filial em Empresas &rsaquo;</a></span>';
   }
+}
+
+function popularModalLicitacaoTipos() {
+  const sel = document.getElementById('ml-tipo');
+  if (!sel) return;
+  const atual = sel.value;
+  sel.innerHTML = '<option value="">Selecione...</option>';
+  const tipos = getTiposLicitacao().filter(t => t.active !== 0);
+  const lista = tipos.length ? tipos : ['CONTRATO', 'EDITAL', 'PROCESSO'].map(nome => ({ nome }));
+  lista.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.nome; opt.textContent = t.nome;
+    sel.appendChild(opt);
+  });
+  if (atual && Array.from(sel.options).some(o => o.value === atual)) sel.value = atual;
+}
+
+function popularModalLicitacaoObjetos() {
+  const sel = document.getElementById('ml-objeto');
+  if (!sel) return;
+  const atual = sel.value;
+  sel.innerHTML = '<option value="">Selecione...</option>';
+  const objetos = getObjetoServicos().filter(t => t.active !== 0);
+  const lista = objetos.length ? objetos : ['Hospitalar', 'merenda escolar', 'industria'].map(nome => ({ nome }));
+  lista.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.nome; opt.textContent = t.nome;
+    sel.appendChild(opt);
+  });
+  if (atual && Array.from(sel.options).some(o => o.value === atual)) sel.value = atual;
 }
 
 function abrirModalLicitacao(lc) {
@@ -4968,7 +5348,28 @@ function abrirModalLicitacao(lc) {
   document.getElementById('ml-nome').value = lc ? (lc.nomeLicitacao || '') : '';
   document.getElementById('ml-cnpj').value = lc ? (lc.cnpj || '') : '';
   document.getElementById('ml-edital').value = lc ? (lc.edital || '') : '';
-  document.getElementById('ml-objeto').value = lc ? (lc.objeto || '') : '';
+  popularModalLicitacaoTipos();
+  popularModalLicitacaoObjetos();
+  const selTipoLc = document.getElementById('ml-tipo');
+  if (selTipoLc) {
+    const tipoAtual = lc ? (lc.tipo || '') : '';
+    if (tipoAtual && !Array.from(selTipoLc.options).some(o => o.value === tipoAtual)) {
+      const opt = document.createElement('option');
+      opt.value = tipoAtual; opt.textContent = tipoAtual;
+      selTipoLc.appendChild(opt);
+    }
+    selTipoLc.value = tipoAtual || (lc ? '' : (selTipoLc.options[1]?.value || ''));
+  }
+  const selObjetoLc = document.getElementById('ml-objeto');
+  if (selObjetoLc) {
+    const objetoAtual = lc ? (lc.objeto || '') : '';
+    if (objetoAtual && !Array.from(selObjetoLc.options).some(o => o.value === objetoAtual)) {
+      const opt = document.createElement('option');
+      opt.value = objetoAtual; opt.textContent = objetoAtual;
+      selObjetoLc.appendChild(opt);
+    }
+    selObjetoLc.value = objetoAtual;
+  }
   document.getElementById('ml-valor').value = lc ? (lc.valor || '') : '';
   document.getElementById('ml-indice-reajuste').value = lc ? (lc.indiceReajuste || '') : '';
   document.getElementById('ml-homologacao').value = lc ? (lc.dataHomologacao || '') : '';
@@ -4996,7 +5397,7 @@ function abrirModalLicitacao(lc) {
   setTimeout(() => {
     const selEmp = document.getElementById('ml-empresa');
     selEmp.value = lc ? (lc.empresaId || '') : '';
-    selEmp.disabled = false;
+    selEmp.disabled = true;
     const msgEl = document.getElementById('ml-cnpj-msg');
     if (msgEl) msgEl.innerHTML = MSG_CNPJ_PLACEHOLDER;
     if (lc && lc.cnpj) onCnpjLicitacaoLookup();
@@ -5054,6 +5455,7 @@ async function salvarLicitacao() {
   }
   const nomeLicitacao = document.getElementById('ml-nome').value.trim();
   const edital = document.getElementById('ml-edital').value;
+  const tipo = document.getElementById('ml-tipo').value;
   const uf = document.getElementById('ml-uf-val').value;
   const cidade = document.getElementById('ml-cidade-val').value;
   const empresaId = document.getElementById('ml-empresa').value || null;
@@ -5070,11 +5472,11 @@ async function salvarLicitacao() {
   if (editId) {
     const idx = licitacoes.findIndex(l => l.id === editId);
     if (idx === -1) return;
-    lcObj = { ...licitacoes[idx], numeroLicitacao: numero, nomeLicitacao, cnpj, edital, uf, cidade, objeto, empresaId, valor, indiceReajuste, dataHomologacao, dataInicio, dataFim, status, obs, updated_at: now() };
+    lcObj = { ...licitacoes[idx], numeroLicitacao: numero, nomeLicitacao, cnpj, edital, uf, cidade, objeto, tipo, empresaId, valor, indiceReajuste, dataHomologacao, dataInicio, dataFim, status, obs, updated_at: now() };
     lcObj.arquivos = _licitacaoArquivosTemp.length > 0 ? _licitacaoArquivosTemp : (Array.isArray(lcObj.arquivos) ? lcObj.arquivos : []);
   } else {
     lcObj = {
-      id: uid(), numeroLicitacao: numero, nomeLicitacao, cnpj, edital, uf, cidade, objeto,
+      id: uid(), numeroLicitacao: numero, nomeLicitacao, cnpj, edital, uf, cidade, objeto, tipo,
       empresaId, valor, indiceReajuste, dataHomologacao, dataInicio, dataFim, status,
       arquivos: _licitacaoArquivosTemp.length > 0 ? _licitacaoArquivosTemp.slice() : [], resumo: null,
       obs, criadoEm: now(), updated_at: now()
@@ -5084,7 +5486,7 @@ async function salvarLicitacao() {
   const payload = {
     id: lcObj.id, numero_licitacao: lcObj.numeroLicitacao || '', edital: lcObj.edital || '',
     uf: lcObj.uf || '', cidade: lcObj.cidade || '',
-    objeto: lcObj.objeto || '', empresa_id: lcObj.empresaId || '',
+    objeto: lcObj.objeto || '', tipo: lcObj.tipo || '', empresa_id: lcObj.empresaId || '',
     valor: lcObj.valor || 0,
     indice_reajuste: lcObj.indiceReajuste || '',
     data_homologacao: lcObj.dataHomologacao || '', data_inicio: lcObj.dataInicio || '',
@@ -5164,7 +5566,7 @@ function abrirDetalheLicitacao(id) {
 
   let html = `
     <div class="form-grid" style="margin-bottom:16px;">
-      <div><label>Nº Licitação</label><p><strong>${escapeHtml(l.numeroLicitacao)}</strong></p></div>
+      <div><label>N° DE IDENTIFICAÇÃO</label><p><strong>${escapeHtml(l.numeroLicitacao)}</strong></p></div>
       <div><label>Nome</label><p>${escapeHtml(l.nomeLicitacao || '—')}</p></div>
       <div><label>CNPJ</label><p>${escapeHtml(l.cnpj || '—')}</p></div>
       <div><label>Empresa</label><p>${escapeHtml(emp?.nome || '—')}</p></div>
@@ -5558,6 +5960,8 @@ function showConfigSub(section) {
   if (section === 'certificados-digitais') { popularFiltroEmpresaCertificados(); renderCertificadosDigitais(); }
   if (section === 'setores') renderSetoresConfig();
   if (section === 'tipos') renderTiposConfig();
+  if (section === 'tipos-licitacao') renderTiposLicitacaoConfig();
+  if (section === 'objeto-servicos') renderObjetoServicosConfig();
   if (section === 'destinatarios') { renderDestinatariosConfig(); popularDestEmpresaCheckboxes(); }
   if (section === 'email') { carregarConfig(); carregarPrazos(); }
   if (section === 'historico') carregarHistorico();
@@ -5743,7 +6147,7 @@ function abrirDetalheDashLicitacoes(titulo, status) {
   if (!lista.length) {
     tb.innerHTML = '<div style="text-align:center;color:#aaa;padding:32px;">Nenhuma licitação encontrada.</div>';
   } else {
-    tb.innerHTML = _dashMontarTabelaCabecalho(['Empresa', 'Nº Licitação', 'Objeto', 'Data Fim', 'Status']) +
+    tb.innerHTML = _dashMontarTabelaCabecalho(['Empresa', 'N° DE IDENTIFICAÇÃO', 'Contratante', 'Data Fim', 'Status']) +
       lista.map(l => '<tr style="border-bottom:1px solid #f0f3f7;">' +
         '<td style="padding:8px;">' + escapeHtml(_dashEmpresaNome(l.empresaId)) + '</td>' +
         '<td style="padding:8px;">' + escapeHtml(l.numeroLicitacao || l.nomeLicitacao || '—') + '</td>' +
@@ -6846,6 +7250,7 @@ function sortLicitacoes(lista) {
       case 'empresa': va = (getEmpresas().find(e => e.id === a.empresaId)?.nome || '').toLowerCase(); vb = (getEmpresas().find(e => e.id === b.empresaId)?.nome || '').toLowerCase(); break;
       case 'objeto': va = (a.objeto || '').toLowerCase(); vb = (b.objeto || '').toLowerCase(); break;
       case 'valor': va = a.valor || 0; vb = b.valor || 0; return (va - vb) * dir;
+      case 'indice': va = (a.indiceReajuste || '').toLowerCase(); vb = (b.indiceReajuste || '').toLowerCase(); break;
       case 'vigencia': va = a.dataFim || ''; vb = b.dataFim || ''; break;
       case 'status': va = (a.status || '').toLowerCase(); vb = (b.status || '').toLowerCase(); break;
       default: return 0;
@@ -6873,12 +7278,13 @@ function lcSortIcon(col) {
 
 function updateLcHeader() {
   const cols = [
-    { key: 'numero', label: 'Nº Licitação' },
-    { key: 'nome', label: 'Nome' },
+    { key: 'numero', label: 'N° DE IDENTIFICAÇÃO' },
+    { key: 'nome', label: 'Contratante' },
     { key: 'cnpj', label: 'CNPJ' },
     { key: 'empresa', label: 'Empresa' },
-    { key: 'objeto', label: 'Objeto' },
+    { key: 'objeto', label: 'SERVIÇO DE ALIMENTAÇÃO' },
     { key: 'valor', label: 'Valor do Contrato' },
+    { key: 'indice', label: 'Índice Reajuste' },
     { key: 'vigencia', label: 'Vigência' },
     { key: 'status', label: 'Status' },
   ];
@@ -7039,7 +7445,7 @@ function exportarLicitacoes(formato) {
   if (statusFilter) lista = lista.filter(l => l.status === statusFilter);
   if (numeroFilter) lista = lista.filter(l => (l.numeroLicitacao || '').toLowerCase().includes(numeroFilter));
   lista = sortLicitacoes(lista);
-  const colunas = ['Nº Licitação', 'Nome', 'CNPJ', 'Empresa', 'Objeto', 'Valor (R$)', 'Índice Reajuste', 'Vigência', 'Status'];
+  const colunas = ['N° DE IDENTIFICAÇÃO', 'Contratante', 'CNPJ', 'Empresa', 'SERVIÇO DE ALIMENTAÇÃO', 'Valor (R$)', 'Índice Reajuste', 'Vigência', 'Status'];
   const linhas = lista.map(l => {
     const emp = getEmpresas().find(e => e.id === l.empresaId);
     const vig = (l.dataInicio && l.dataFim) ? fmtData(l.dataInicio) + ' a ' + fmtData(l.dataFim) : '—';
@@ -7050,7 +7456,7 @@ function exportarLicitacoes(formato) {
   const filtros = [];
   if (empresaFilter) filtros.push(['Empresa', _dashEmpresaNome(empresaFilter)]);
   if (statusFilter) filtros.push(['Status', statusFilter === 'em_andamento' ? 'Em andamento' : 'Inativo']);
-  if (numeroFilter) filtros.push(['Nº Licitação', numeroFilter]);
+  if (numeroFilter) filtros.push(['N° DE IDENTIFICAÇÃO', numeroFilter]);
   const secoes = [];
   if (filtros.length) secoes.push({ titulo: 'Filtros aplicados', colunas: ['Campo', 'Valor'], linhas: filtros });
   secoes.push({ titulo: `Licitações (${lista.length})`, colunas, linhas });
@@ -7133,7 +7539,7 @@ function exportarDashboard(formato) {
   const secoes = [
     { titulo: 'Resumo', colunas: ['Indicador', 'Valor'], linhas: resumoLinhas },
     { titulo: `Certidões Próx. Vencer / Vencidas (${certLinhas.length})`, colunas: ['Empresa', 'Tipo', 'CNPJ', 'UF', 'Cidade', 'Validade', 'Status'], linhas: certLinhas },
-    { titulo: `Contrato Licitações (${licLinhas.length})`, colunas: ['Nº Licitação', 'Empresa', 'CNPJ', 'Objeto', 'Data Fim', 'Status'], linhas: licLinhas }
+    { titulo: `Contrato Licitações (${licLinhas.length})`, colunas: ['N° DE IDENTIFICAÇÃO', 'Empresa', 'CNPJ', 'Contratante', 'Data Fim', 'Status'], linhas: licLinhas }
   ];
   const titulo = 'Relatório do Dashboard';
   if (formato === 'pdf') {

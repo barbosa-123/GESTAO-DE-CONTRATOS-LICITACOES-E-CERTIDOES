@@ -1614,6 +1614,68 @@ async function vercelHandler(event) {
       return json({ ok: true })
     }
 
+    // ─── TIPOS_LICITACAO / OBJETO_SERVICOS (catalogos gerenciaveis) ────
+    const catalogosLicitacao = [
+      { slug: 'tipos-licitacao', tabela: 'tipos_licitacao', label: 'Tipo de licitacao' },
+      { slug: 'objeto-servicos', tabela: 'objeto_servicos', label: 'Servico de alimentacao' }
+    ]
+    for (const cat of catalogosLicitacao) {
+      if (route === cat.slug && httpMethod === 'GET') {
+        const authErr = requireAuth(user)
+        if (authErr) return authErr
+        const { data, error } = await getSupabase().from(cat.tabela).select('*').order('nome')
+        if (error) return json({ ok: false, erro: error.message }, 500)
+        return json(data || [])
+      }
+
+      if (route === cat.slug && httpMethod === 'POST') {
+        const authErr = requireAuth(user)
+        if (authErr) return authErr
+        if (!validateCsrf(user, body.csrf_token)) {
+          return json({ ok: false, erro: 'CSRF invalido' }, 403)
+        }
+        const cid = body.id || crypto.randomUUID()
+        const nome = (body.nome || '').trim()
+        if (!nome) return json({ ok: false, erro: cat.label + ' e obrigatorio' }, 400)
+        const active = body.active !== undefined ? (body.active ? 1 : 0) : 1
+        const { data: existing } = await getSupabase().from(cat.tabela).select('id').eq('id', cid).single()
+        if (existing) {
+          const { error } = await getSupabase().from(cat.tabela).update({ nome, active }).eq('id', cid)
+          if (error) return json({ ok: false, erro: error.message }, 500)
+        } else {
+          const { error } = await getSupabase().from(cat.tabela).insert({ id: cid, nome, active })
+          if (error) return json({ ok: false, erro: error.message }, 500)
+        }
+        return json({ ok: true, id: cid })
+      }
+
+      if (parts[0] === cat.slug && parts[1] && httpMethod === 'PUT') {
+        const authErr = requireAuth(user)
+        if (authErr) return authErr
+        if (!validateCsrf(user, body.csrf_token)) {
+          return json({ ok: false, erro: 'CSRF invalido' }, 403)
+        }
+        const upd = {}
+        if (body.nome !== undefined) upd.nome = (body.nome || '').trim()
+        if (body.active !== undefined) upd.active = body.active ? 1 : 0
+        if (!Object.keys(upd).length) return json({ ok: true })
+        const { error } = await getSupabase().from(cat.tabela).update(upd).eq('id', parts[1])
+        if (error) return json({ ok: false, erro: error.message }, 500)
+        return json({ ok: true })
+      }
+
+      if (parts[0] === cat.slug && parts[1] && httpMethod === 'DELETE') {
+        const authErr = requireAuth(user)
+        if (authErr) return authErr
+        if (!validateCsrf(user, body.csrf_token)) {
+          return json({ ok: false, erro: 'CSRF invalido' }, 403)
+        }
+        const { error } = await getSupabase().from(cat.tabela).delete().eq('id', parts[1])
+        if (error) return json({ ok: false, erro: error.message }, 500)
+        return json({ ok: true })
+      }
+    }
+
     // ─── USER_SETORES / USER_EMPRESAS ──────────────────────────────────
     if (route === 'user-setores' && httpMethod === 'GET') {
       const authErr = requireAuth(user)
@@ -2369,7 +2431,7 @@ async function vercelHandler(event) {
         // anexos base64 (arquivo_dados) NAO entram no sync: baixar tudo estourava o statement_timeout do Postgres.
         // O anexo e buscado sob demanda via GET /api/certidoes/:id/arquivo
         const CERTIDAO_COLS = 'id,empresa_id,cnpj,uf,cidade,tipo,data_emissao,data_validade,status,arquivo_nome,observacoes,criado_em,updated_at,deleted_at'
-        const LICITACAO_COLS = 'id,empresa_id,numero_licitacao,edital,nome_licitacao,cnpj,uf,cidade,objeto,contrato_id,valor,indice_reajuste,data_homologacao,data_inicio,data_fim,status,arquivos,observacoes,criado_em,updated_at,deleted_at'
+        const LICITACAO_COLS = 'id,empresa_id,numero_licitacao,edital,nome_licitacao,cnpj,uf,cidade,objeto,tipo,contrato_id,valor,indice_reajuste,data_homologacao,data_inicio,data_fim,status,arquivos,observacoes,criado_em,updated_at,deleted_at'
         const DEST_COLS = 'id,email,nome,empresa_ids,setores,alertas,criado_em,updated_at,deleted_at'
         const ROLES_COLS = 'id,nome,descricao,is_system,created_at,updated_at,deleted_at'
         const ROLE_PERMS_COLS = 'id,role_id,resource,action,empresa_id,company_group_id,created_at,updated_at,deleted_at'
@@ -2405,15 +2467,25 @@ async function vercelHandler(event) {
           ['certidoes', () => sq('certidoes', CERTIDAO_COLS).order('criado_em', { ascending: false })],
           ['licitacoes', async () => {
             let r = await sq('licitacoes', LICITACAO_COLS).order('criado_em', { ascending: false })
-            if (r.error && /column .* (uf|cidade)/i.test(r.error.message || '')) {
-              console.warn('[SYNC-GET] Colunas uf/cidade ausentes em licitacoes, rode a migration no Supabase SQL Editor')
-              r = await sq('licitacoes', LICITACAO_COLS.replace(',uf', '').replace(',cidade', '')).order('criado_em', { ascending: false })
+            if (r.error && /column .* (uf|cidade|tipo)/i.test(r.error.message || '')) {
+              console.warn('[SYNC-GET] Colunas uf/cidade/tipo ausentes em licitacoes, rode a migration no Supabase SQL Editor')
+              r = await sq('licitacoes', LICITACAO_COLS.replace(',uf', '').replace(',cidade', '').replace(',tipo', '')).order('criado_em', { ascending: false })
             }
             return r
           }],
           ['sectors', () => getSupabase().from('sectors').select('*').order('nome')],
           ['user_setores', () => getSupabase().from('user_setores').select('*')],
           ['tipos_certidao', () => getSupabase().from('tipos_certidao').select('*').order('nome')],
+          ['tipos_licitacao', async () => {
+            const r = await getSupabase().from('tipos_licitacao').select('*').order('nome')
+            if (r.error) { console.warn('[SYNC-GET] tipos_licitacao indisponivel (migration pendente?):', r.error.message); return { data: [], error: null } }
+            return r
+          }],
+          ['objeto_servicos', async () => {
+            const r = await getSupabase().from('objeto_servicos').select('*').order('nome')
+            if (r.error) { console.warn('[SYNC-GET] objeto_servicos indisponivel (migration pendente?):', r.error.message); return { data: [], error: null } }
+            return r
+          }],
           ['certificados_digitais', () => sq('certificados_digitais', 'id,empresa_id,cnpj,data_inclusao,data_vencimento,arquivo_nome,arquivo_base64,criado_em,updated_at,deleted_at').order('criado_em', { ascending: false })],
           ['roles', () => getSupabase().from('roles').select(ROLES_COLS).order('nome')],
           ['role_permissions', () => getSupabase().from('role_permissions').select(ROLE_PERMS_COLS).order('created_at')],
@@ -2427,11 +2499,13 @@ async function vercelHandler(event) {
           return r
         }))
         console.log('[SYNC-GET] Total queries:', Date.now() - t0, 'ms | falhas:', falhas.length ? falhas.join(', ') : 'nenhuma')
-        const [contratos, pagamentos, usuarios, aditivos, empresas, destinatarios, certidoes, licitacoes, sectors, userSetores, tiposCertidao, certificadosDigitais, roles, rolePermissions, companyGroups, companyGroupMembers] = results
+        const [contratos, pagamentos, usuarios, aditivos, empresas, destinatarios, certidoes, licitacoes, sectors, userSetores, tiposCertidao, tiposLicitacao, objetoServicos, certificadosDigitais, roles, rolePermissions, companyGroups, companyGroupMembers] = results
         const resp = {
           contratos, pagamentos, usuarios, aditivos, empresas,
           destinatarios, certidoes, licitacoes, sectors, user_setores: userSetores,
           tipos_certidao: tiposCertidao,
+          tipos_licitacao: tiposLicitacao,
+          objeto_servicos: objetoServicos,
           certificados_digitais: certificadosDigitais,
           roles, role_permissions: rolePermissions,
           company_groups: companyGroups,
@@ -3073,13 +3147,13 @@ async function vercelHandler(event) {
       const numero = (body.numero_licitacao || '').trim()
       const objeto = (body.objeto || '').trim()
       if (!numero || !objeto) return json({ ok: false, erro: 'Numero da licitacao e objeto sao obrigatorios.' }, 400)
-      const { error } = await getSupabase().from('licitacoes').insert({
+      const novoRegistro = {
         id: lid, numero_licitacao: numero, edital: (body.edital || '').trim(),
         nome_licitacao: (body.nome_licitacao || '').trim(),
         cnpj: (body.cnpj || '').trim(),
         uf: (body.uf || '').trim().toUpperCase(),
         cidade: (body.cidade || '').trim(),
-        objeto, empresa_id: body.empresa_id || '',
+        objeto, tipo: (body.tipo || '').trim(), empresa_id: body.empresa_id || '',
         contrato_id: body.contrato_id || '', valor: safeFloat(body.valor),
         indice_reajuste: (body.indice_reajuste || '').trim(),
         data_homologacao: body.data_homologacao || '',
@@ -3087,27 +3161,18 @@ async function vercelHandler(event) {
         status: body.status || 'em_andamento',
         arquivos: body.arquivos || '[]',
         observacoes: (body.obs || '').trim()
-      })
-      if (error && (error.code === '42703' || /column .* (uf|cidade)/i.test(error.message || ''))) {
-        // Migração pendente (colunas uf/cidade): salva sem elas para não travar o usuário
-        console.warn('[licitacoes] Colunas uf/cidade ausentes, rode a migration no Supabase SQL Editor:', error.message)
-        const { error: error2 } = await getSupabase().from('licitacoes').insert({
-          id: lid, numero_licitacao: numero, edital: (body.edital || '').trim(),
-          nome_licitacao: (body.nome_licitacao || '').trim(),
-          cnpj: (body.cnpj || '').trim(),
-          objeto, empresa_id: body.empresa_id || '',
-          contrato_id: body.contrato_id || '', valor: safeFloat(body.valor),
-          indice_reajuste: (body.indice_reajuste || '').trim(),
-          data_homologacao: body.data_homologacao || '',
-          data_inicio: body.data_inicio || '', data_fim: body.data_fim || '',
-          status: body.status || 'em_andamento',
-          arquivos: body.arquivos || '[]',
-          observacoes: (body.obs || '').trim()
-        })
-        if (error2) return json({ ok: false, erro: error2.message }, 500)
-      } else if (error) {
-        return json({ ok: false, erro: error.message }, 500)
       }
+      let { error } = await getSupabase().from('licitacoes').insert(novoRegistro)
+      if (error && (error.code === '42703' || /column .* (uf|cidade|tipo)/i.test(error.message || ''))) {
+        // Migração pendente (colunas uf/cidade/tipo): salva sem elas para não travar o usuário
+        console.warn('[licitacoes] Colunas uf/cidade/tipo ausentes, rode a migration no Supabase SQL Editor:', error.message)
+        const fallbackRegistro = { ...novoRegistro }
+        delete fallbackRegistro.uf
+        delete fallbackRegistro.cidade
+        delete fallbackRegistro.tipo
+        ;({ error } = await getSupabase().from('licitacoes').insert(fallbackRegistro))
+      }
+      if (error) return json({ ok: false, erro: error.message }, 500)
       await audit(user.id, 'CREATE', 'licitacao', lid, `Licitacao ${numero} criada`)
       return json({ ok: true, id: lid })
     }
@@ -3126,6 +3191,7 @@ async function vercelHandler(event) {
       if (body.uf !== undefined) upd.uf = (body.uf || '').trim().toUpperCase()
       if (body.cidade !== undefined) upd.cidade = (body.cidade || '').trim()
       if (body.objeto !== undefined) upd.objeto = body.objeto
+      if (body.tipo !== undefined) upd.tipo = (body.tipo || '').trim()
       if (body.empresa_id !== undefined) upd.empresa_id = body.empresa_id
       if (body.contrato_id !== undefined) upd.contrato_id = body.contrato_id
       if (body.valor !== undefined) upd.valor = safeFloat(body.valor)
@@ -3138,10 +3204,11 @@ async function vercelHandler(event) {
       if (body.obs !== undefined) upd.observacoes = body.obs
       if (body.deleted_at !== undefined) upd.deleted_at = body.deleted_at
       let { error } = await getSupabase().from('licitacoes').update(upd).eq('id', parts[1])
-      if (error && (error.code === '42703' || /column .* (uf|cidade)/i.test(error.message || ''))) {
-        console.warn('[licitacoes] Colunas uf/cidade ausentes, rode a migration no Supabase SQL Editor:', error.message)
+      if (error && (error.code === '42703' || /column .* (uf|cidade|tipo)/i.test(error.message || ''))) {
+        console.warn('[licitacoes] Colunas uf/cidade/tipo ausentes, rode a migration no Supabase SQL Editor:', error.message)
         delete upd.uf
         delete upd.cidade
+        delete upd.tipo
         ;({ error } = await getSupabase().from('licitacoes').update(upd).eq('id', parts[1]))
       }
       if (error) return json({ ok: false, erro: error.message }, 500)

@@ -286,7 +286,7 @@ function montarHtmlLicitacoesDiario(vencidas, grupos) {
     partes.push(`<div style="background:#f8d7da;border-left:4px solid #c0392b;padding:12px 16px;border-radius:0 6px 6px 0;margin-bottom:16px">
       <h3 style="color:#721c24;margin:0 0 8px">Contrato Licitações Vencidas</h3>
       <table style="width:100%;border-collapse:collapse;font-size:0.85rem">
-        <tr style="background:#f5f5f5"><th style="padding:6px;text-align:left">Nº Licitação</th><th>Objeto</th><th>Empresa</th><th>Data Fim</th><th>Dias</th></tr>
+        <tr style="background:#f5f5f5"><th style="padding:6px;text-align:left">Nº Licitação</th><th>Contratante</th><th>Empresa</th><th>Data Fim</th><th>Dias</th></tr>
         ${vencidas.map(v => `<tr><td style="padding:6px">${v.numero}</td><td>${v.objeto}</td><td>${v.empresa}</td><td>${v.dataFim}</td><td style="color:red;font-weight:bold">${v.dias}d</td></tr>`).join('')}
       </table>
     </div>`)
@@ -297,7 +297,7 @@ function montarHtmlLicitacoesDiario(vencidas, grupos) {
     partes.push(`<div style="background:${bg};border-left:4px solid ${cor};padding:12px 16px;border-radius:0 6px 6px 0;margin-bottom:16px">
       <h3 style="color:${cor};margin:0 0 8px">Contrato Licitações — ${titulo}</h3>
       <table style="width:100%;border-collapse:collapse;font-size:0.85rem">
-        <tr style="background:#f5f5f5"><th style="padding:6px;text-align:left">Nº Licitação</th><th>Objeto</th><th>Empresa</th><th>Data Fim</th><th>Dias</th></tr>
+        <tr style="background:#f5f5f5"><th style="padding:6px;text-align:left">Nº Licitação</th><th>Contratante</th><th>Empresa</th><th>Data Fim</th><th>Dias</th></tr>
         ${lista.map(v => `<tr><td style="padding:6px">${v.numero}</td><td>${v.objeto}</td><td>${v.empresa}</td><td>${v.dataFim}</td><td>${v.dias}d</td></tr>`).join('')}
       </table>
     </div>`)

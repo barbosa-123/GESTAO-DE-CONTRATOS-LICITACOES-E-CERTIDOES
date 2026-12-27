@@ -179,6 +179,7 @@ CREATE TABLE IF NOT EXISTS licitacoes (
   nome_licitacao TEXT DEFAULT '',
   cnpj TEXT DEFAULT '',
   objeto TEXT DEFAULT '',
+  tipo TEXT DEFAULT '',
   contrato_id TEXT DEFAULT '',
   valor REAL DEFAULT 0,
   indice_reajuste TEXT DEFAULT '',
@@ -198,6 +199,22 @@ CREATE TABLE IF NOT EXISTS licitacoes (
 
 -- Tipos de Certidao (catalogo gerenciavel)
 CREATE TABLE IF NOT EXISTS tipos_certidao (
+  id TEXT PRIMARY KEY,
+  nome TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  criado_em TEXT NOT NULL DEFAULT (now()::text)
+);
+
+-- Servicos/Objetos das licitacoes (catalogo gerenciavel)
+CREATE TABLE IF NOT EXISTS objeto_servicos (
+  id TEXT PRIMARY KEY,
+  nome TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  criado_em TEXT NOT NULL DEFAULT (now()::text)
+);
+
+-- Tipos de Licitacao (catalogo gerenciavel)
+CREATE TABLE IF NOT EXISTS tipos_licitacao (
   id TEXT PRIMARY KEY,
   nome TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1,
@@ -262,6 +279,20 @@ CREATE TABLE IF NOT EXISTS user_grupo_empresas (
   grupo_empresas_id TEXT NOT NULL REFERENCES company_groups(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, grupo_empresas_id)
 );
+
+-- Seed objeto_servicos
+INSERT INTO objeto_servicos (id, nome, active, criado_em) VALUES
+  ('obj_01', 'Hospitalar', 1, now()::text),
+  ('obj_02', 'merenda escolar', 1, now()::text),
+  ('obj_03', 'industria', 1, now()::text)
+ON CONFLICT (id) DO NOTHING;
+
+-- Seed tipos_licitacao
+INSERT INTO tipos_licitacao (id, nome, active, criado_em) VALUES
+  ('tipo_lc_01', 'CONTRATO', 1, now()::text),
+  ('tipo_lc_02', 'EDITAL', 1, now()::text),
+  ('tipo_lc_03', 'PROCESSO', 1, now()::text)
+ON CONFLICT (id) DO NOTHING;
 
 -- Seed roles padrão
 INSERT INTO roles (id, nome, descricao, is_system, created_at) VALUES
